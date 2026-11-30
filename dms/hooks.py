@@ -36,9 +36,9 @@ fixtures = [
     },
 ]
 
-after_install = ["dms.customisation.warehouse.create_custom_fields", "dms.setup.navbar.add_overview_navbar_item"]
+after_install = ["dms.customisation.warehouse.create_custom_fields", "dms.overrides.inventory_dimension.create_sales_order_dimension_fields", "dms.setup.navbar.add_overview_navbar_item"]
 after_uninstall = ["dms.customisation.warehouse.delete_custom_fields", "dms.setup.navbar.remove_overview_navbar_item"]
-after_migrate = ["dms.customisation.warehouse.create_custom_fields", "dms.setup.navbar.add_overview_navbar_item"]
+after_migrate = ["dms.customisation.warehouse.create_custom_fields", "dms.overrides.inventory_dimension.create_sales_order_dimension_fields", "dms.setup.navbar.add_overview_navbar_item"]
 
 # Includes in <head>
 # ------------------
@@ -63,8 +63,10 @@ app_include_js = "desk_overview.bundle.js"
 
 # include js in doctype views
 doctype_js = {
-	"Sales Invoice": "public/js/sales_invoice.js",
+	"Sales Invoice": ["public/js/item_stock_hover.js", "public/js/sales_invoice.js"],
+	"Sales Order": ["public/js/item_stock_hover.js", "public/js/sales_order.js"],
 	"Delivery Note": "public/js/delivery_note.js",
+	"Inventory Dimension": "public/js/inventory_dimension.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}
 # doctype_tree_js = {"doctype" : "public/js/doctype_tree.js"}
@@ -213,6 +215,11 @@ doc_events = {
 # Overriding Methods
 # ------------------------------
 #
+override_doctype_class = {
+	"Inventory Dimension": "dms.overrides.inventory_dimension.CustomInventoryDimension",
+	"Sales Order": "dms.overrides.sales_order.CustomSalesOrder",
+}
+
 # override_whitelisted_methods = {
 # 	"frappe.desk.doctype.event.event.get_events": "dms.event.get_events"
 # }

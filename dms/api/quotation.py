@@ -931,7 +931,7 @@ def get_quotation_print_html(name: str, format: str = ""):
 		frappe.throw(_("Not permitted"), frappe.PermissionError)
 
 	html = _run_privileged(
-		lambda: frappe.get_print("Quotation", name, print_format=format or None, as_pdf=False)
+		lambda: frappe.get_print("Quotation", name, print_format=format or _default_print_format(), as_pdf=False)
 	)
 	return html
 
@@ -993,6 +993,33 @@ def _to_pdf(html: str, options: dict | None = None) -> bytes:
 	if not content:
 		frappe.log_error(title="Quotation PDF export failed")
 		frappe.throw(_("PDF export is not available: the PDF generator (wkhtmltopdf) cannot run on the server. Contact your administrator."))
+	return content
+
+
+def _default_print_format() -> str:
+	"""The Quotation's default print format (Customize Form), as the Desk print view picks it."""
+	return frappe.get_meta("Quotation").default_print_format or "Standard"
+
+
+def _default_print_pdf(name: str) -> bytes:
+	"""PDF of the quotation exactly as Desk prints it: default format, its own PDF engine and letter head.
+
+	The format is named explicitly: with no format, frappe.get_print ignores the format's
+	PDF generator (Chrome, builder renderer) and falls back to wkhtmltopdf.
+	"""
+	print_format = _default_print_format()
+	try:
+		content = _run_privileged(
+			lambda: frappe.get_print("Quotation", name, print_format=print_format, as_pdf=True)
+		)
+	except OSError:
+		# wkhtmltopdf cannot start on this server: render the same print HTML with Chrome.
+		html = _run_privileged(
+			lambda: frappe.get_print("Quotation", name, print_format=print_format, as_pdf=False)
+		)
+		content = _to_pdf(html)
+	if not content:
+		frappe.throw(_("Could not generate the quotation PDF."))
 	return content
 
 
@@ -1094,8 +1121,7 @@ def export_quotation(name: str, file_format: str = "xlsx"):
 	from frappe.desk.utils import provide_binary_file
 
 	if file_format == "pdf":
-		html = _run_privileged(lambda: frappe.get_print("Quotation", name, as_pdf=False))
-		provide_binary_file(name, "pdf", _to_pdf(html))
+		provide_binary_file(name, "pdf", _default_print_pdf(name))
 		return
 
 	from frappe.utils.xlsxutils import make_xlsx

@@ -1,4 +1,13 @@
 frappe.ui.form.on("Sales Invoice", {
+	onload_post_render(frm) {
+		dms_item_stock_hover.setup(frm);
+	},
+	refresh(frm) {
+		dms_item_stock_hover.setup(frm);
+	},
+	after_save() {
+		dms_item_stock_hover.clear_cache();
+	},
 	async before_save(frm) {
 		const doc = frm.doc;
 		if (!frm.is_new() || doc.dms_allow_duplicate_so || doc.is_return || doc.amended_from) return;
