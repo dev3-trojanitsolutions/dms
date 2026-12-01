@@ -9,5 +9,4 @@
 dms.patches.v1_0.sync_item_images #2026-11-10
 # Correct opening stock qty (ITEMS list in the patch). For a new list, add a NEW dated line.
 dms.patches.v1_0.fix_opening_stock_qty #2026-12-01
-# Opening stock for new items (ITEMS list in the patch). For a new list, add a NEW dated line.
-dms.patches.v1_0.add_opening_stock #2026-12-01
+
