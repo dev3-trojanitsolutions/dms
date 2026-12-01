@@ -99,7 +99,7 @@ async function loadData() {
 function applyFilters() {
   const search = ($('search-input').value || '').trim().toLowerCase();
   filteredRows = search
-    ? allRows.filter(r => ['invoice', 'customer', 'customer_name'].some(
+    ? allRows.filter(r => ['invoice', 'old_invoice_number', 'customer', 'customer_name'].some(
         f => String(r[f] || '').toLowerCase().includes(search)))
     : allRows;
 

@@ -65,7 +65,7 @@ app_include_js = "desk_overview.bundle.js"
 doctype_js = {
 	"Sales Invoice": ["public/js/item_stock_hover.js", "public/js/sales_invoice.js"],
 	"Sales Order": ["public/js/item_stock_hover.js", "public/js/sales_order.js"],
-	"Delivery Note": "public/js/delivery_note.js",
+	"Delivery Note": ["public/js/item_stock_hover.js", "public/js/delivery_note.js"],
 	"Inventory Dimension": "public/js/inventory_dimension.js",
 }
 # doctype_list_js = {"doctype" : "public/js/doctype_list.js"}

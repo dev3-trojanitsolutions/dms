@@ -1,4 +1,14 @@
+// Item stock hover comes from item_stock_hover.js (loaded first via doctype_js).
 frappe.ui.form.on("Delivery Note", {
+	onload_post_render(frm) {
+		dms_item_stock_hover.setup(frm);
+	},
+	refresh(frm) {
+		dms_item_stock_hover.setup(frm);
+	},
+	after_save() {
+		dms_item_stock_hover.clear_cache();
+	},
 	async before_save(frm) {
 		const doc = frm.doc;
 		if (!frm.is_new() || doc.is_return) return;

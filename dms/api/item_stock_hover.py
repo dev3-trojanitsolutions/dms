@@ -46,7 +46,7 @@ def get_item_stock_breakdown(item_code: str, company: str | None = None) -> dict
 def _inventory_dimension_fields() -> list[dict]:
 	sle_columns = set(frappe.db.get_table_columns("Stock Ledger Entry"))
 	return [
-		{"fieldname": d.fieldname, "label": d.dimension_name}
+		{"fieldname": d.fieldname, "source_fieldname": d.source_fieldname, "label": d.dimension_name}
 		for d in get_inventory_dimensions()
 		if d.fieldname in sle_columns
 	]
@@ -80,7 +80,9 @@ def _get_bin_totals(item_code: str, company: str | None) -> dict:
 	return {row.warehouse: row for row in query.run(as_dict=True)}
 
 
-def _get_dimension_breakdown(item_code: str, company: str | None, dims: list[dict]) -> dict:
+def _get_dimension_breakdown(
+	item_code: str, company: str | None, dims: list[dict], warehouse: str | None = None
+) -> dict:
 	"""Return {warehouse: [{<dim fieldname>: value, ..., qty}]} with non-zero qty only.
 
 	Stock Reconciliation rows can have actual_qty = 0 and only set
@@ -107,6 +109,8 @@ def _get_dimension_breakdown(item_code: str, company: str | None, dims: list[dic
 	)
 	if company:
 		query = query.where(sle.company == company)
+	if warehouse:
+		query = query.where(sle.warehouse == warehouse)
 
 	running_wh_qty = {}
 	totals = {}

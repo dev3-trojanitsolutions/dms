@@ -4,19 +4,41 @@
   Mandatory Depends On (Backend)) runs on submit only.
 - "Fetch from Parent" fills empty item rows from the Sales Order header before
   that check, for every dimension, so new dimensions work without code changes.
+- On draft save, empty dimension fields are filled from stock when the item's
+  stock in the row warehouse sits under one value only (see dms/api/stock_location.py).
 """
 
 import frappe
 
 from erpnext.selling.doctype.sales_order.sales_order import SalesOrder
 
+from dms.api.stock_location import get_unique_dimension_values
+
 
 class CustomSalesOrder(SalesOrder):
 	def validate_inventory_dimension_mandatory(self):
 		self.fetch_inventory_dimensions_from_parent()
 
+		if self.docstatus == 0:
+			self.fill_inventory_dimensions_from_stock()
+
 		if self.docstatus == 1:
 			super().validate_inventory_dimension_mandatory()
+
+	def fill_inventory_dimensions_from_stock(self):
+		"""Fill empty dimension fields (Rack, Shelf, ...) when the stock sits in one place only."""
+		lookups = {}
+		for row in self.items:
+			if not (row.item_code and row.warehouse):
+				continue
+
+			key = (row.item_code, row.warehouse)
+			if key not in lookups:
+				lookups[key] = get_unique_dimension_values(row.item_code, row.warehouse, self.company)
+
+			for fieldname, value in lookups[key].items():
+				if row.meta.has_field(fieldname) and not row.get(fieldname):
+					row.set(fieldname, value)
 
 	def fetch_inventory_dimensions_from_parent(self):
 		dimensions = frappe.get_all(

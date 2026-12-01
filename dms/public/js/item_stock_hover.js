@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Item stock hover: show stock per warehouse and inventory dimension
 // (Rack, Shelf, ...) when the user hovers the Item Code cell in the Items grid.
-// Used by Sales Invoice and Sales Order (see doctype_js in hooks.py).
+// Used by Sales Invoice, Sales Order and Delivery Note (see doctype_js in hooks.py).
 // ---------------------------------------------------------------------------
 // Each doctype_js file runs in the global scope, so keep everything inside this
 // object to allow the file to load on more than one form in a session.

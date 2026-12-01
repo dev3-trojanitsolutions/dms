@@ -27,6 +27,13 @@ def get_columns(filters: dict) -> list[dict]:
 	return [
 		{"label": _("Sl No"), "fieldname": "sl_no", "fieldtype": "Int", "width": 70, "disable_total": 1},
 		{"label": _("Invoice"), "fieldname": "invoice", "fieldtype": "Link", "options": "Sales Invoice", "width": 170},
+		{
+			"label": _("Old Invoice Number"),
+			"fieldname": "old_invoice_number",
+			"fieldtype": "Data",
+			"width": 150,
+			"hidden": 0 if has_old_invoice_number() else 1,
+		},
 		{"label": _("Posting Date"), "fieldname": "posting_date", "fieldtype": "Date", "width": 110},
 		{"label": _("Due Date"), "fieldname": "due_date", "fieldtype": "Date", "width": 110},
 		{
@@ -71,6 +78,11 @@ def get_columns(filters: dict) -> list[dict]:
 	]
 
 
+def has_old_invoice_number() -> bool:
+	"""Old Invoice Number is a custom field from luxury_customization. It is not on every site."""
+	return frappe.db.has_column("Sales Invoice", "old_invoice_number")
+
+
 def get_data(filters: dict) -> list[dict]:
 	si = frappe.qb.DocType("Sales Invoice")
 	# Rounded total is 0 when rounding is disabled on the invoice.
@@ -98,6 +110,9 @@ def get_data(filters: dict) -> list[dict]:
 		.orderby(si.posting_date)
 		.orderby(si.name)
 	)
+
+	if has_old_invoice_number():
+		query = query.select(si.old_invoice_number)
 
 	if filters.get("company"):
 		query = query.where(si.company == filters.get("company"))
