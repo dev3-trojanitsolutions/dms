@@ -194,6 +194,10 @@
         <input type="checkbox" id="attach-filter">
         <span>With image only</span>
       </label>
+      <label class="instock-row" id="show-price-row">
+        <input type="checkbox" id="show-price-toggle">
+        <span>Show prices</span>
+      </label>
     </div>
     </div>
     <div class="items-grid" id="items-grid">
@@ -280,7 +284,9 @@
       <button class="btn-submit" id="submit-btn">Save Changes</button>
       {% else %}
       <button class="btn-save" id="save-btn">Save</button>
+      {% if allow_submit %}
       <button class="btn-submit" id="submit-btn">Submit Sales Order</button>
+      {% endif %}
       {% endif %}
       {% else %}
       <div class="select-customer-msg">Select a customer first</div>

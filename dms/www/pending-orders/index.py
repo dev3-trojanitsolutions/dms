@@ -6,6 +6,7 @@ def get_context(context):
 	_require_sales_rep()
 	context.full_name = frappe.db.get_value("User", frappe.session.user, "full_name") or frappe.session.user
 	context.company_logo = _get_company_logo()
+	context.allow_submit = bool(frappe.db.get_single_value("Sales Management Settings", "allow_submit_for_sales_order"))
 
 
 def _require_sales_rep():

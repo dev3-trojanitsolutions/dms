@@ -25,6 +25,7 @@ async function post(method,args={}){
 function fmt(n){return 'QAR '+Number(n||0).toLocaleString('en',{minimumFractionDigits:2,maximumFractionDigits:2})}
 function fmtN(n){return 'QAR '+Number(n||0).toLocaleString('en',{minimumFractionDigits:0,maximumFractionDigits:0})}
 function esc(s){const d=document.createElement('div');d.textContent=String(s||'');return d.innerHTML}
+function showPrices(){const el=document.getElementById('show-price-toggle');return !!(el&&el.checked)}
 function escJS(s){return String(s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'")}
 
 let allItems=[],filteredItems=[],cart={},activeGroup='All',groups=[];
@@ -94,6 +95,14 @@ function maxQtyFor(code){
   return free===Infinity?Infinity:Math.floor(free/lineCf(line));
 }
 function canAddMore(code){return displayedAvailable(code)>=lineCf(cart[code])}
+// dimmed but still clickable, so a click past the limit can explain why
+const AT_LIMIT_STYLE=' style="opacity:.45;cursor:not-allowed"';
+function stockLimitAlert(code,max,uom){
+  const item=allItems.find(i=>i.name===code);
+  const wh=getWarehouse();
+  const unit=uom||cart[code]?.uom||item?.stock_uom||'';
+  alert(`Not enough stock for ${item?.item_name||code}. Only ${max} ${unit} available${wh?' in '+wh:''}.`);
+}
 function newCartLine(item,qty,extra={}){
   const u=findUom(item,extra.uom||item.stock_uom);
   return {item,qty,discountType:'',discountValue:0,description:'',...extra,uom:u.uom,cf:u.conversion_factor||1};
@@ -329,7 +338,7 @@ function makeGridCard(item){
       <div class="item-name" title="${esc(item.item_name)}">${esc(item.item_name)}</div>
       <div class="item-code">${esc(item.name)}</div>
       <div class="item-footer">
-        <div><div class="item-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400;color:#9CA3AF">/${item.stock_uom||'ea'}</span></div><span id="stock-${CSS.escape(item.name)}"></span>${peekBtn}</div>
+        <div>${showPrices()?`<div class="item-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400;color:#9CA3AF">/${item.stock_uom||'ea'}</span></div>`:''}<span id="stock-${CSS.escape(item.name)}"></span>${peekBtn}</div>
         <div id="action-${CSS.escape(item.name)}"></div>
       </div>
     </div>
@@ -348,7 +357,7 @@ function makeImageCard(item){
       <div class="item-group-label">${esc(item.item_group)}</div>
       <div class="item-name" title="${esc(item.item_name)}">${esc(item.item_name)}</div>
       <div class="item-code">${esc(item.name)}</div>
-      <div class="item-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400">/${item.stock_uom||'ea'}</span></div>
+      ${showPrices()?`<div class="item-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400">/${item.stock_uom||'ea'}</span></div>`:''}
       <div class="img-wh"><span id="wh-${CSS.escape(item.name)}"></span>${peekBtn}</div>
       <div class="item-footer"><span id="stock-${CSS.escape(item.name)}"></span><div id="action-${CSS.escape(item.name)}"></div></div>
     </div>
@@ -369,7 +378,7 @@ function makeListRow(item){
         <div class="item-row-meta">${esc(item.name)}${item.item_group?' · '+esc(item.item_group):''}</div>
       </div>
       <div class="item-row-mid">
-        <div class="item-row-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400;color:#9CA3AF">/${item.stock_uom||'ea'}</span></div>
+        ${showPrices()?`<div class="item-row-price">${fmt(item.standard_rate)} <span style="font-size:10px;font-weight:400;color:#9CA3AF">/${item.stock_uom||'ea'}</span></div>`:''}
         <span id="stock-${CSS.escape(item.name)}"></span>
         ${peekBtn}
       </div>
@@ -430,8 +439,10 @@ function addToCart(code,qty,description){
   if(!item)return false;
   if(!STOCK_VALIDATION_DISABLED&&!item.any_stock)return false;
   const avail=displayedAvailable(code);
-  if(avail<=0)return false;
-  qty=Math.min(Math.max(1,parseInt(qty,10)||1),avail);
+  if(avail<=0){stockLimitAlert(code,0,item.stock_uom);return false}
+  const wanted=Math.max(1,parseInt(qty,10)||1);
+  if(wanted>avail)stockLimitAlert(code,avail,item.stock_uom);
+  qty=Math.min(wanted,avail);
   cart[code]=newCartLine(item,qty,{description:(description||'').trim()});
   updateCartUI();refreshCard(code);
   clearItemSearch();
@@ -441,14 +452,15 @@ function setQty(code,rawValue){
   if(!cart[code])return;
   let n=parseInt(rawValue,10);
   if(isNaN(n)||n<0)n=0;
-  n=Math.min(n,maxQtyFor(code));
+  const max=maxQtyFor(code);
+  if(n>max){stockLimitAlert(code,max);n=max}
   cart[code].qty=n;
   if(n===0)delete cart[code];
   updateCartUI();refreshCard(code);
 }
 function changeQty(code,delta){
   if(!cart[code])return;
-  if(delta>0&&!canAddMore(code))return;
+  if(delta>0&&!canAddMore(code)){stockLimitAlert(code,maxQtyFor(code));return}
   setQty(code,cart[code].qty+delta);
 }
 function removeFromCart(code){delete cart[code];updateCartUI();refreshCard(code)}
@@ -546,11 +558,11 @@ function actionMarkup(code,forModal){
   if(cardOos){
     return`<button class="add-btn"${listStyle} disabled>OOS</button>`;
   }else if(inCart){
-    const plusDis=!canMore?' disabled style="opacity:.45;cursor:not-allowed"':'';
+    const plusDis=!canMore?AT_LIMIT_STYLE:'';
     return`<div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="${inCart.qty}" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button></div>`;
   }else if(forModal||pendingAdd.has(code)){
     const minusDis=' disabled style="opacity:.45;cursor:not-allowed"';
-    const plusDis=avail<=1?' disabled style="opacity:.45;cursor:not-allowed"':'';
+    const plusDis=avail<=1?AT_LIMIT_STYLE:'';
     return`<div class="pending-add"><div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1"${minusDis}>−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="1" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button><button class="add-btn" data-item-code="${code}" data-action="save">Save</button></div>${descMarkup(code,'')}</div>`;
   }else{
     return`<button class="add-btn" data-item-code="${code}" data-action="add">Add</button>`;
@@ -634,7 +646,7 @@ function updateCartUI(){
     const {item,qty,discountType,discountValue,description}=line;
     const code=item.name;
     const minusDis=qty<=1?' disabled style="opacity:.45;cursor:not-allowed"':'';
-    const plusDis=!canAddMore(code)?' disabled style="opacity:.45;cursor:not-allowed"':'';
+    const plusDis=!canAddMore(code)?AT_LIMIT_STYLE:'';
     const discInputDis=!discountType||LOCKED_ITEMS||EDITING_SUBMITTED?' disabled':'';
     const discLimit=discLimitFor(line);
     const discInputMax=discLimit!==null?` max="${discLimit}"`:(discountType==='Percentage'?' max="100"':'');
@@ -843,7 +855,11 @@ function renderItemModal(){
 
   // Price
   const priceEl=document.getElementById('item-modal-price');
-  if(priceEl)priceEl.textContent=fmt(item.standard_rate);
+  if(priceEl){
+    const show=showPrices();
+    priceEl.textContent=show?fmt(item.standard_rate):'';
+    priceEl.style.display=show?'':'none';
+  }
 
   // Description (strip HTML, hide if empty)
   const descEl=document.getElementById('item-modal-desc');
@@ -1090,6 +1106,7 @@ async function saveSubmittedOrderEdits(){
   const _instockEl=document.getElementById('instock-filter');
   if(_instockEl)_instockEl.checked=_savedInstock;
   document.getElementById('attach-filter').checked=sessionStorage.getItem('attachFilter')==='1';
+  document.getElementById('show-price-toggle').checked=sessionStorage.getItem('showPrices')==='1';
 
   // Load sales settings
   const sSettings=await get('dms.api.sales.get_sales_settings');
@@ -1330,6 +1347,11 @@ document.getElementById('vt-list').addEventListener('click',()=>setView('list'))
 document.getElementById('vt-image').addEventListener('click',()=>setView('image'));
 document.getElementById('instock-filter').addEventListener('change',applyFilters);
 document.getElementById('attach-filter').addEventListener('change',applyFilters);
+document.getElementById('show-price-toggle').addEventListener('change',e=>{
+  sessionStorage.setItem('showPrices',e.target.checked?'1':'0');
+  renderedCount=0;renderItems(filteredItems);
+  if(modalItemCode)renderItemModal();
+});
 const submitBtn=document.getElementById('submit-btn');
 if(submitBtn)submitBtn.addEventListener('click',EDITING_SUBMITTED?saveSubmittedOrderEdits:submitOrder);
 const saveBtn=document.getElementById('save-btn');
@@ -1369,14 +1391,15 @@ document.addEventListener('click',e=>{
     if(!cart[code]){
       const input=e.target.closest('.qty-ctrl').querySelector('.qty-num');
       if(!input)return;
-      let n=parseInt(input.value,10)||1;
-      n=Math.min(Math.max(1,n+delta),displayedAvailable(code));
+      const avail=displayedAvailable(code);
+      let n=Math.max(1,(parseInt(input.value,10)||1)+delta);
+      if(n>avail){stockLimitAlert(code,avail);n=avail}
       input.value=n;
-      // Toggle button disabled states
+      // Toggle button states; plus stays clickable so it can show the stock alert
       const minusBtn=e.target.closest('.qty-ctrl').querySelector('button[data-delta="-1"]');
       const plusBtn=e.target.closest('.qty-ctrl').querySelector('button[data-delta="1"]');
       if(minusBtn)minusBtn.style.opacity=n<=1?'.45':'1',minusBtn.disabled=n<=1;
-      if(plusBtn)plusBtn.style.opacity=n>=displayedAvailable(code)?'.45':'1',plusBtn.disabled=n>=displayedAvailable(code);
+      if(plusBtn){const atMax=n>=avail;plusBtn.style.opacity=atMax?'.45':'1';plusBtn.style.cursor=atMax?'not-allowed':''}
       return;
     }
     // Order Summary qty controls: floor at 1 (don't allow decrement below 1)
@@ -1450,7 +1473,9 @@ document.addEventListener('change',e=>{
       const u=findUom(line.item,e.target.value);
       line.uom=u.uom;line.cf=u.conversion_factor||1;
       delete line.rate; // submitted-order line: price the new UOM
-      line.qty=Math.max(1,Math.min(line.qty,maxQtyFor(code)));
+      const max=maxQtyFor(code);
+      if(line.qty>max)stockLimitAlert(code,max,u.uom);
+      line.qty=Math.max(1,Math.min(line.qty,max));
       updateCartUI();refreshCard(code);
     }
   }

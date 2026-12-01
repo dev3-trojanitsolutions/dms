@@ -30,6 +30,15 @@ def _stock_validation_disabled():
     return bool(frappe.db.get_single_value("Sales Management Settings", "disable_stock_validation"))
 
 
+def _sales_order_submit_allowed():
+    return bool(frappe.db.get_single_value("Sales Management Settings", "allow_submit_for_sales_order"))
+
+
+def _require_sales_order_submit_allowed():
+    if not _sales_order_submit_allowed():
+        frappe.throw(_("Submitting Sales Orders is disabled in Sales Management Settings. Save the order instead."))
+
+
 def _submit_as_admin(so):
 	_user = frappe.session.user
 	frappe.session.user = "Administrator"
@@ -368,6 +377,7 @@ def get_sales_settings():
     _require_sales_rep()
     return {
         "disable_stock_validation": _stock_validation_disabled(),
+        "allow_submit_for_sales_order": _sales_order_submit_allowed(),
         "default_warehouse": frappe.db.get_single_value("Stock Settings", "default_warehouse"),
     }
 
@@ -805,6 +815,8 @@ def get_order_totals(customer: str, warehouse: str, items_json: str, delivery_da
 @frappe.whitelist(methods=["POST"])
 def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_date: str = "", customer_address: str = "", shipping_address: str = "", additional_discount_type: str = "", additional_discount_value: float = 0, submit: bool = True, existing_order: str = "", order_date: str = ""):
     _require_sales_rep()
+    if frappe.utils.cint(submit):
+        _require_sales_order_submit_allowed()
     try:
         items = json.loads(items_json)
         if not items:
@@ -1000,6 +1012,7 @@ def get_pending_orders(customer: str = ""):
 @frappe.whitelist(methods=["POST"])
 def submit_pending_order(name: str):
     _require_sales_rep()
+    _require_sales_order_submit_allowed()
     so = frappe.get_doc("Sales Order", name)
     if so.owner != frappe.session.user:
         frappe.throw(_("Not permitted"), frappe.PermissionError)

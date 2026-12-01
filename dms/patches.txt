@@ -7,3 +7,5 @@
 # Item images from dms/item_images/item_images.zip. After replacing the zip, add a NEW line
 # with a new comment, e.g. "dms.patches.v1_0.sync_item_images #2026-12-01" (a patch line runs once).
 dms.patches.v1_0.sync_item_images #2026-11-10
+# Correct opening stock qty (ITEMS list in the patch). For a new list, add a NEW dated line.
+dms.patches.v1_0.fix_opening_stock_qty #2026-12-01

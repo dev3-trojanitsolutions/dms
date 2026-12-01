@@ -16,6 +16,7 @@ from dms.api.sales import (
 	_get_available_qty_map,
 	_get_credit_info,
 	_rounding_disabled,
+	_require_sales_order_submit_allowed,
 )
 from dms.utils import apply_status_filter, apply_workflow_status, workflow_state_field
 
@@ -739,6 +740,8 @@ def get_quotation_for_sales_order(name: str):
 @frappe.whitelist(methods=["POST"])
 def create_sales_order_from_quotation(name: str, items_json: str, customer_address: str = "", shipping_address: str = "", submit: bool = True):
 	_require_sales_rep()
+	if cint(submit):
+		_require_sales_order_submit_allowed()
 	try:
 		items = json.loads(items_json)
 		if not items:
