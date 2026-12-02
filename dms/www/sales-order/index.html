@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>New Order — Luxury Stationery Field Sales</title>
-<link rel="stylesheet" href="/sales-order/style.css">
+<link rel="stylesheet" href="/sales-order/style.css?v=4">
 <link rel="stylesheet" href="/sales-ui.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
 <link rel="stylesheet" href="/sales-glass.css?v=g6">
@@ -239,6 +239,8 @@
       </div>
     </div>
 
+    <!-- Bottom block: pinned on desktop, flows normally on mobile -->
+    <div class="cart-bottom">
     <!-- Credit info section -->
     <div class="credit-section" id="credit-section">
       <div class="credit-row"><span class="credit-key">Credit Limit</span><span class="credit-val" id="credit-limit-val">—</span></div>
@@ -292,6 +294,7 @@
       <div class="select-customer-msg">Select a customer first</div>
       {% endif %}
     </div>
+    </div><!-- /cart-bottom -->
   </div>
 
 </div><!-- /order-wrap -->
