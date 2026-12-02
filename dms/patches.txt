@@ -9,4 +9,7 @@
 dms.patches.v1_0.sync_item_images #2026-11-10
 # Correct opening stock qty (ITEMS list in the patch). For a new list, add a NEW dated line.
 dms.patches.v1_0.fix_opening_stock_qty #2026-12-01
+dms.patches.v1_0.fix_opening_stock_qty #2026-12-02
+# Remove rows posted to wrong item codes from a submitted Material Receipt (STOCK_ENTRY, ITEMS in the patch).
+dms.patches.v1_0.remove_wrong_receipt_rows #2026-12-02
 

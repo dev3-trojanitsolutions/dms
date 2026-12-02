@@ -100,8 +100,9 @@ def get_opening_sles(item_code):
 
 
 def get_opening_qty(sle):
+	# read the ledger, not the document row: the row can be changed while the ledger was not
 	if sle.voucher_type == "Stock Reconciliation":
-		return flt(frappe.db.get_value("Stock Reconciliation Item", sle.voucher_detail_no, "qty"))
+		return flt(sle.qty_after_transaction)
 	return flt(sle.actual_qty)
 
 
@@ -134,8 +135,12 @@ def update_reconciliation_row(sle, new_qty, delta):
 	frappe.db.set_value(
 		"Stock Ledger Entry",
 		sle.name,
-		# a reconciliation SLE keeps actual_qty = 0; the repost reads its qty_after_transaction
-		{"qty_after_transaction": flt(sle.qty_after_transaction) + delta},
+		# with inventory dimensions (Rack, Shelf) the repost adds actual_qty and does not
+		# keep qty_after_transaction, so change both
+		{
+			"actual_qty": flt(sle.actual_qty) + delta,
+			"qty_after_transaction": flt(sle.qty_after_transaction) + delta,
+		},
 		update_modified=False,
 	)
 
