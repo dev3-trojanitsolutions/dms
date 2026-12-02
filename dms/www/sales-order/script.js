@@ -1153,7 +1153,9 @@ async function saveSubmittedOrderEdits(){
   let defaultWh='';
   if(warehouses&&warehouses.length){
     const opts=warehouses.map(w=>{const o=document.createElement('option');o.value=w.name;o.textContent=w.warehouse_name||w.name;return o});
-    defaultWh=reopenDetail?.warehouse||sSettings?.default_warehouse||warehouses[0].name;
+    // Settings warehouse only when it is selectable (not disabled or a group).
+    const settingsWh=warehouses.some(w=>w.name===sSettings?.default_warehouse)?sSettings.default_warehouse:'';
+    defaultWh=reopenDetail?.warehouse||settingsWh||warehouses[0].name;
     ['warehouse-select','mob-warehouse-select','mob-warehouse-select-2'].forEach(id=>{
       const sel=document.getElementById(id);if(!sel)return;
       opts.forEach(o=>sel.appendChild(o.cloneNode(true)));

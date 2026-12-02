@@ -2,7 +2,9 @@
 // For license information, please see license.txt
 
 frappe.ui.form.on("Sales Management Settings", {
-	refresh(frm) {
-
+	setup(frm) {
+		frm.set_query("default_sales_warehouse", () => ({
+			filters: { is_group: 0, disabled: 0 },
+		}));
 	},
 });

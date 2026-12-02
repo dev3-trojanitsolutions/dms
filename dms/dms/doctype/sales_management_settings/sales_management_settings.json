@@ -10,6 +10,7 @@
   "sales_invoice_based_on",
   "show_sales_invoice",
   "max_item_discount",
+  "default_sales_warehouse",
   "section_break_bmfz",
   "dms_report_print_format"
  ],
@@ -54,13 +55,20 @@
    "fieldname": "allow_submit_for_sales_order",
    "fieldtype": "Check",
    "label": "Allow Submit For Sales Order"
+  },
+  {
+   "fieldname": "default_sales_warehouse",
+   "fieldtype": "Link",
+   "label": "Default Sales Warehouse",
+   "link_filters": "[[\"Warehouse\",\"is_rejected_warehouse\",\"=\",0]]",
+   "options": "Warehouse"
   }
  ],
  "grid_page_length": 50,
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-12-01 13:11:11.021702",
+ "modified": "2026-12-02 15:24:32.365736",
  "modified_by": "Administrator",
  "module": "DMS",
  "name": "Sales Management Settings",

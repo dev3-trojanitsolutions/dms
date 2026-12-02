@@ -416,7 +416,8 @@ def get_sales_settings():
     return {
         "disable_stock_validation": _stock_validation_disabled(),
         "allow_submit_for_sales_order": _sales_order_submit_allowed(),
-        "default_warehouse": frappe.db.get_single_value("Stock Settings", "default_warehouse"),
+        "default_warehouse": frappe.db.get_single_value("Sales Management Settings", "default_sales_warehouse")
+        or frappe.db.get_single_value("Stock Settings", "default_warehouse"),
     }
 
 
