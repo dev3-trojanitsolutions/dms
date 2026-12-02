@@ -279,6 +279,44 @@ def validate_sales_order_max_discount(doc, method=None):
 	_validate_max_item_discount(doc)
 
 
+def validate_sales_order_stock(doc, method=None):
+	"""Block saving/submitting a Sales Order for more than the SO Balance.
+
+	Runs from every path (portal save, pending submit, Desk). The order itself is
+	left out of the draft qty so its own lines are not counted twice.
+	"""
+	if _stock_validation_disabled():
+		return
+	needed = {}
+	for d in doc.items:
+		if d.item_code and d.warehouse:
+			key = (d.item_code, d.warehouse)
+			needed[key] = needed.get(key, 0) + (flt(d.stock_qty) or flt(d.qty) * flt(d.conversion_factor or 1))
+	_throw_if_over_so_balance(needed, exclude_order=None if doc.is_new() else doc.name)
+
+
+def _throw_if_over_so_balance(needed: dict, exclude_order: str = None):
+	"""needed = {(item_code, warehouse): stock qty}; throw if any exceeds the SO Balance."""
+	needed = {k: v for k, v in needed.items() if v > 0}
+	if not needed:
+		return
+	item_codes = list({item_code for item_code, _ in needed})
+	stock_items = set(frappe.get_all("Item", filters={"name": ["in", item_codes], "is_stock_item": 1}, pluck="name"))
+	avail_map = _get_available_qty_map(item_codes=item_codes, exclude_order=exclude_order)
+
+	errors = []
+	for (item_code, warehouse), qty in needed.items():
+		avail = avail_map.get((item_code, warehouse), 0.0)
+		if item_code in stock_items and qty > avail:
+			errors.append(
+				_("{0}: requested {1}, available {2} in {3}").format(
+					item_code, flt(qty, 3), flt(avail, 3), warehouse
+				)
+			)
+	if errors:
+		frappe.throw("<br>".join(errors), title=_("Insufficient Stock"))
+
+
 def _validate_item_discount_amounts(so):
 	for d in so.items:
 		if d.discount_amount and d.price_list_rate:
@@ -525,53 +563,17 @@ def get_item_groups():
     )
 
 
-def _merge_availability(bin_map: dict, booking_map: dict) -> dict:
-	"""Merge raw Bin actual_qty with Sales Booking Availability report values.
-
-	Keys are (item_code, warehouse) tuples. Booking map wins when present
-	(it already nets out ALL open submitted SO qty); otherwise falls back
-	to the raw bin qty.
+def _get_available_qty_map(item_codes: list = None, warehouse: str = None, exclude_order: str = None) -> dict:
+	"""Return {(item_code, warehouse): SO Balance} from the Sales Order Reservation
+	report (stock balance - reserved stock - draft order qty).
 	"""
-	merged = {}
-	for key in set(bin_map) | set(booking_map):
-		value = booking_map[key] if key in booking_map else bin_map.get(key, 0)
-		merged[key] = float(value or 0)
-	return merged
+	from dms.dms.report.sales_order_reservation.sales_order_reservation import get_available_qty_map
 
-
-def _get_available_qty_map(item_codes: list = None, warehouse: str = None) -> dict:
-	"""Return {(item_code, warehouse): available_qty} using the Sales Booking
-	Availability report as primary source, falling back to raw tabBin.actual_qty.
-	"""
-	conditions, values = [], {}
-	if item_codes:
-		conditions.append("item_code IN %(codes)s")
-		values["codes"] = item_codes
-	if warehouse:
-		conditions.append("warehouse = %(wh)s")
-		values["wh"] = warehouse
-	where = f"WHERE {' AND '.join(conditions)}" if conditions else ""
-
-	bin_rows = frappe.db.sql(
-		f"""SELECT item_code, warehouse,
-		           GREATEST(0, actual_qty - COALESCE(reserved_stock, 0)) AS avail
-		    FROM `tabBin` {where}""",
-		values,
-		as_dict=True,
-	)
-	bin_map = {(r.item_code, r.warehouse): float(r.avail or 0) for r in bin_rows}
-
-	from dms.dms.report.sales_booking_availablility.sales_booking_availablility import get_item_grouped_map
-
-	booking_map = get_item_grouped_map({"warehouse": warehouse} if warehouse else {})
-	if item_codes:
-		booking_map = {k: v for k, v in booking_map.items() if k[0] in item_codes}
-
-	return _merge_availability(bin_map, booking_map)
+	return get_available_qty_map(item_codes=item_codes, warehouse=warehouse, exclude_order=exclude_order)
 
 
 @frappe.whitelist(methods=["GET"])
-def get_items(warehouse: str = "", search: str = "", item_group: str = ""):
+def get_items(warehouse: str = "", search: str = "", item_group: str = "", order: str = ""):
     _require_sales_rep()
     filters = {"disabled": 0, "is_sales_item": 1}
     if item_group and item_group != "All":
@@ -638,7 +640,7 @@ def get_items(warehouse: str = "", search: str = "", item_group: str = ""):
         wh_stock.setdefault(b.item_code, {})[b.warehouse] = float(b.actual_qty or 0)
 
     wh_available = {}
-    for (item_code, wh_name), avail in _get_available_qty_map(item_codes=item_codes).items():
+    for (item_code, wh_name), avail in _get_available_qty_map(item_codes=item_codes, exclude_order=order).items():
         wh_available.setdefault(item_code, {})[wh_name] = avail
 
     global_max_discount = flt(frappe.db.get_single_value("Sales Management Settings", "max_item_discount"))
@@ -868,7 +870,7 @@ def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_
 
         if not disable_stock_validation:
             item_codes = [it["item_code"] for it in items]
-            avail_map = _get_available_qty_map(item_codes=item_codes, warehouse=warehouse)
+            avail_map = _get_available_qty_map(item_codes=item_codes, warehouse=warehouse, exclude_order=existing_order)
             for it in items:
                 avail = avail_map.get((it["item_code"], warehouse), 0.0)
                 stock_qty = flt(it["qty"]) * _get_conversion_factor(it["item_code"], it.get("uom"))
@@ -1142,9 +1144,27 @@ def update_submitted_order_items(name: str, items: str):
 	if any(flt(d.delivered_qty) for d in so.items):
 		frappe.throw(_("Items already delivered cannot be edited"))
 
+	_validate_submitted_edit_stock(so, items)
 	_update_items_as_admin(so, items)
 
 	return {"ok": True}
+
+
+def _validate_submitted_edit_stock(so, items_json: str):
+	"""Only the qty added on top of the submitted order needs free stock; its own
+	reservation is already out of the SO Balance."""
+	if _stock_validation_disabled():
+		return
+	existing = {d.name: d for d in so.items}
+	default_wh = so.set_warehouse or (so.items[0].warehouse if so.items else None)
+	increase = {}
+	for row in json.loads(items_json):
+		old = existing.get(row.get("docname"))
+		warehouse = old.warehouse if old else default_wh
+		new_qty = flt(row.get("qty")) * flt(row.get("conversion_factor") or 1)
+		key = (row.get("item_code"), warehouse)
+		increase[key] = increase.get(key, 0) + new_qty - (flt(old.stock_qty) if old else 0)
+	_throw_if_over_so_balance(increase)
 
 
 @frappe.whitelist(methods=["GET"])

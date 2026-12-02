@@ -166,7 +166,10 @@ doc_events = {
 		"on_update": "dms.api.item_image_cache.queue_on_item_update",
 	},
 	"Sales Order": {
-		"validate": "dms.api.sales.validate_sales_order_max_discount",
+		"validate": [
+			"dms.api.sales.validate_sales_order_max_discount",
+			"dms.api.sales.validate_sales_order_stock",
+		],
 		"on_submit": "dms.automation.dn_si_auto_create.create_draft_si_from_so",
 	},
 	"Delivery Note": {

@@ -230,7 +230,7 @@ async function fetchItems(wh){
   const ctrl=new AbortController();
   itemsRequest=ctrl;
   let data=null;
-  try{data=await get('dms.api.sales.get_items',{warehouse:wh},{signal:ctrl.signal})}
+  try{data=await get('dms.api.sales.get_items',{warehouse:wh,order:ORDER_NAME},{signal:ctrl.signal})}
   catch(e){if(e.name!=='AbortError')console.error('get_items failed',e)}
   if(itemsRequest!==ctrl)return itemsLoad;
   itemsRequest=null;
