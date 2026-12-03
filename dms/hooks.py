@@ -170,7 +170,12 @@ doc_events = {
 			"dms.api.sales.validate_sales_order_max_discount",
 			"dms.api.sales.validate_sales_order_stock",
 		],
-		"on_submit": "dms.automation.dn_si_auto_create.create_draft_si_from_so",
+		"on_submit": [
+			"dms.automation.dn_si_auto_create.create_draft_si_from_so",
+			"dms.automation.advance_payment.link_advance_to_sales_order",
+		],
+		"on_cancel": "dms.automation.advance_payment.delete_draft_advance_payment",
+		"on_trash": "dms.automation.advance_payment.delete_draft_advance_payment",
 	},
 	"Delivery Note": {
 		"before_insert": "dms.automation.dn_duplicate_guard.validate_dn",

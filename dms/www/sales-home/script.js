@@ -68,6 +68,7 @@ function prettyDate(s){
           <div class="activity-text">Order <strong>${o.name}</strong> — <strong>${o.customer_name}</strong></div>
           <div class="activity-time">${fmt(docTotal(o))} · ${o.status} · ${prettyDate(o.creation)}</div>
         </div>
+        ${window.DMSPaymentPrint?.button(o)||''}
       </div>`).join('');
   }
 

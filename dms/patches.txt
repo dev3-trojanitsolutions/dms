@@ -13,3 +13,5 @@ dms.patches.v1_0.fix_opening_stock_qty #2026-12-02
 # Remove rows posted to wrong item codes from a submitted Material Receipt (STOCK_ENTRY, ITEMS in the patch).
 dms.patches.v1_0.remove_wrong_receipt_rows #2026-12-02
 
+# Sales Rep: read/write/create/delete/print own Payment Entries (cash advances), no submit.
+dms.patches.v1_0.sales_rep_payment_entry_perms #2026-12-03

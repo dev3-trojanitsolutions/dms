@@ -127,6 +127,7 @@ function orderCard(o){
 		<div class="order-card-footer">
 			<span class="order-footer-label">Grand Total</span>
 			<span class="order-total">${fmt(docTotal(o))}</span>
+			${window.DMSPaymentPrint?.button(o)||''}
 			${editLink}
 		</div>
 		${commentsSection(o.name)}

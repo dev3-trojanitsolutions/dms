@@ -138,3 +138,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 
 /* Sales Return quick action is a <button>; match the <a> items */
 button.quick-item{font:inherit;color:inherit;width:100%}
+
+/* Print Payment button (dms/public/js/payment_print.js) */
+.activity-item .pe-print-btn{flex:none;align-self:center}

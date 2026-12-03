@@ -41,6 +41,7 @@ let orderDiscountType='',orderDiscountValue=0;
 let discountError='';
 let STOCK_VALIDATION_DISABLED=false;
 let pendingAdd=new Set();
+const pendingUom={}; // UOM picked on a card before the item is in the cart
 
 /* ── Stock helpers ───────────────────────────────────────── */
 function displayedAvailable(code){
@@ -107,12 +108,29 @@ function newCartLine(item,qty,extra={}){
   const u=findUom(item,extra.uom||item.stock_uom);
   return {item,qty,discountType:'',discountValue:0,description:'',...extra,uom:u.uom,cf:u.conversion_factor||1};
 }
-function uomMarkup(line){
-  const code=line.item.name;
-  const list=itemUoms(line.item);
-  if(list.length<=1)return esc(line.uom||line.item.stock_uom||'ea');
-  const dis=LOCKED_ITEMS?' disabled':'';
-  return `<select class="cart-uom-select" data-item-code="${esc(code)}" aria-label="Unit of measure"${dis}>${list.map(u=>`<option value="${esc(u.uom)}"${u.uom===line.uom?' selected':''}>${esc(u.uom)}${u.conversion_factor!==1?` (×${u.conversion_factor})`:''}</option>`).join('')}</select>`;
+function uomMarkup(line){return esc(line.uom||line.item.stock_uom||'ea')}
+// UOM shown on the item card: the cart line's, else the one picked before adding
+function cardUom(code){
+  const item=allItems.find(i=>i.name===code);
+  return cart[code]?.uom||pendingUom[code]||item?.stock_uom||'';
+}
+function cardCf(code){
+  const item=allItems.find(i=>i.name===code);
+  return item?findUom(item,cardUom(code)).conversion_factor||1:1;
+}
+// whole units of the card's UOM that fit into available stock (pending add)
+function pendingMax(code){
+  const avail=displayedAvailable(code);
+  return avail===Infinity?Infinity:Math.floor(avail/cardCf(code));
+}
+function cardUomMarkup(code){
+  const item=allItems.find(i=>i.name===code);
+  if(!item)return'';
+  const list=itemUoms(item);
+  if(list.length<=1)return'';
+  const sel=cardUom(code);
+  const dis=cart[code]&&LOCKED_ITEMS?' disabled':'';
+  return `<select class="card-uom-select" data-item-code="${esc(code)}" aria-label="Unit of measure"${dis}>${list.map(u=>`<option value="${esc(u.uom)}"${u.uom===sel?' selected':''}>${esc(u.uom)}${u.conversion_factor!==1?` (×${u.conversion_factor})`:''}</option>`).join('')}</select>`;
 }
 function isCardOos(code){
   if(STOCK_VALIDATION_DISABLED)return false;
@@ -434,16 +452,19 @@ function clearItemSearch(){
 }
 
 /* ── Cart ─────────────────────────────────────────────────── */
-function addToCart(code,qty,description){
+function addToCart(code,qty,description,uom){
   const item=allItems.find(i=>i.name===code);
   if(!item)return false;
   if(!STOCK_VALIDATION_DISABLED&&!item.any_stock)return false;
+  const u=findUom(item,uom||item.stock_uom);
+  const cf=u.conversion_factor||1;
   const avail=displayedAvailable(code);
-  if(avail<=0){stockLimitAlert(code,0,item.stock_uom);return false}
+  const max=avail===Infinity?Infinity:Math.floor(avail/cf);
+  if(max<=0){stockLimitAlert(code,0,u.uom);return false}
   const wanted=Math.max(1,parseInt(qty,10)||1);
-  if(wanted>avail)stockLimitAlert(code,avail,item.stock_uom);
-  qty=Math.min(wanted,avail);
-  cart[code]=newCartLine(item,qty,{description:(description||'').trim()});
+  if(wanted>max)stockLimitAlert(code,max,u.uom);
+  qty=Math.min(wanted,max);
+  cart[code]=newCartLine(item,qty,{description:(description||'').trim(),uom:u.uom});
   updateCartUI();refreshCard(code);
   clearItemSearch();
   return true;
@@ -474,7 +495,10 @@ async function refreshTotals(){
 		document.getElementById('sum-grand').textContent='QAR 0.00';
 		document.getElementById('cart-taxes-rows').innerHTML='';
 		document.getElementById('discount-row').style.display='none';
+		document.getElementById('gross-row').style.display='none';
+		document.getElementById('item-discount-row').style.display='none';
 		currentGrandTotal=0;
+		syncCashAdvanceDefault();
 		discountError='';
 		updateCreditWarning();
 		return;
@@ -505,12 +529,27 @@ async function refreshTotals(){
 			discountError=newDiscErr;
 			const odInput=document.getElementById('order-discount-value');
 			if(odInput)odInput.style.borderColor=discountError&&orderDiscountType?'#dc2626':'';
+			let grossTotal=0,itemDiscTotal=0;
 			result.items.forEach(resItem=>{
-				const el=document.querySelector(`.cart-item-total[data-item-code="${CSS.escape(resItem.item_code)}"]`);
+				const sel=`[data-item-code="${CSS.escape(resItem.item_code)}"]`;
+				const el=document.querySelector(`.cart-item-total${sel}`);
 				if(el)el.textContent=fmt(resItem.amount);
-				const rateEl=document.querySelector(`.cart-item-rate[data-item-code="${CSS.escape(resItem.item_code)}"]`);
-				if(rateEl)rateEl.textContent=fmt(resItem.rate);
+				const origRate=Number(resItem.price_list_rate)||(Number(resItem.rate)+Number(resItem.discount_amount||0));
+				const rateEl=document.querySelector(`.cart-item-rate${sel}`);
+				if(rateEl)rateEl.textContent=fmt(origRate);
+				const disc=Number(resItem.discount_amount)||0;
+				grossTotal+=origRate*resItem.qty;
+				itemDiscTotal+=disc*resItem.qty;
+				const bd=document.querySelector(`.cart-disc-breakdown${sel}`);
+				if(bd)bd.outerHTML=discBreakdownMarkup(resItem,origRate,disc);
 			});
+			const showGross=itemDiscTotal>0;
+			document.getElementById('gross-row').style.display=showGross?'flex':'none';
+			document.getElementById('item-discount-row').style.display=showGross?'flex':'none';
+			if(showGross){
+				document.getElementById('sum-gross').textContent=fmt(grossTotal);
+				document.getElementById('sum-item-discount').textContent='−'+fmt(itemDiscTotal);
+			}
 			document.getElementById('sum-subtotal').textContent=fmt(result.total);
 			const taxEl=document.getElementById('cart-taxes-rows');
 			taxEl.innerHTML='';
@@ -538,9 +577,25 @@ async function refreshTotals(){
 			const displayTotal=result.disable_rounded_total?result.grand_total:result.rounded_total;
 			document.getElementById('sum-grand').textContent=fmt(displayTotal);
 			currentGrandTotal=displayTotal;
+			syncCashAdvanceDefault();
 			updateCreditWarning();
 		}catch(e){console.warn('Failed to refresh totals:',e.message)}
 	},300);
+}
+
+// original rate, item discount and net values for a discounted cart line
+function discBreakdownMarkup(resItem,origRate,disc){
+  const code=esc(resItem.item_code);
+  if(!(disc>0))return`<div class="cart-disc-breakdown" data-item-code="${code}" style="display:none"></div>`;
+  const qty=resItem.qty;
+  const pct=Number(resItem.discount_percentage)||(origRate?disc/origRate*100:0);
+  const pctTxt=Number.isInteger(pct)?pct:pct.toFixed(2);
+  const row=(k,v,cls='')=>`<div class="disc-bd-row${cls}"><span>${k}</span><span>${v}</span></div>`;
+  return`<div class="cart-disc-breakdown" data-item-code="${code}">`+
+    row('Rate',fmt(origRate))+
+    row(`Discount (${pctTxt}%)`,`−${fmt(disc*qty)}`,' disc-bd-off')+
+    row('Total amount',fmt(resItem.amount),' disc-bd-net')+
+  `</div>`;
 }
 
 function descMarkup(code,description){
@@ -559,11 +614,11 @@ function actionMarkup(code,forModal){
     return`<button class="add-btn"${listStyle} disabled>OOS</button>`;
   }else if(inCart){
     const plusDis=!canMore?AT_LIMIT_STYLE:'';
-    return`<div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="${inCart.qty}" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button></div>`;
+    return`${cardUomMarkup(code)}<div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1">−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="${inCart.qty}" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button></div>`;
   }else if(forModal||pendingAdd.has(code)){
     const minusDis=' disabled style="opacity:.45;cursor:not-allowed"';
-    const plusDis=avail<=1?AT_LIMIT_STYLE:'';
-    return`<div class="pending-add"><div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1"${minusDis}>−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="1" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button><button class="add-btn" data-item-code="${code}" data-action="save">Save</button></div>${descMarkup(code,'')}</div>`;
+    const plusDis=pendingMax(code)<=1?AT_LIMIT_STYLE:'';
+    return`<div class="pending-add">${cardUomMarkup(code)}<div class="qty-ctrl"><button class="qty-btn" data-item-code="${code}" data-delta="-1"${minusDis}>−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num" data-item-code="${code}" value="1" aria-label="Quantity"><button class="qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button><button class="add-btn" data-item-code="${code}" data-action="save">Save</button></div>${descMarkup(code,'')}</div>`;
   }else{
     return`<button class="add-btn" data-item-code="${code}" data-action="add">Add</button>`;
   }
@@ -657,6 +712,7 @@ function updateCartUI(){
     return`<div class="cart-item">
       <div class="cart-item-info"><div class="cart-item-name">${item.item_name}</div><div class="cart-item-code">${item.name}</div><div class="cart-item-price">${rateEditable()?`<input type="number" class="cart-item-rate-input" data-item-code="${code}" min="${baseRate(line)}" step="0.01" value="${lineRate(line)}" aria-label="Rate">`:`<span class="cart-item-rate" data-item-code="${code}">${fmt(lineRate(line))}</span>`} / ${uomMarkup(line)}</div><div class="qty-ctrl cart-qty-ctrl"><button class="qty-btn cart-qty-btn" data-item-code="${code}" data-delta="-1"${minusDis}>−</button><input type="text" inputmode="numeric" pattern="[0-9]*" class="qty-num cart-qty-num" data-item-code="${code}" value="${qty}" aria-label="Quantity"><button class="qty-btn cart-qty-btn" data-item-code="${code}" data-delta="1"${plusDis}>+</button></div></div>
       <div class="item-discount-ctrl"><select class="item-disc-type" data-item-code="${code}"${LOCKED_ITEMS?' disabled':''}><option value="">No disc.</option><option value="Percentage"${discountType==='Percentage'?' selected':''}>Percentage</option><option value="Amount"${discountType==='Amount'?' selected':''}>Amount</option></select><input type="number" class="item-disc-value" data-item-code="${code}" min="0" value="${discountValue}"${discInputDis}${discInputMax}></div>
+      <div class="cart-disc-breakdown" data-item-code="${code}" style="display:none"></div>
       ${descCtrl}
       <div class="cart-item-total" data-item-code="${code}">QAR 0.00</div>
       ${removeBtn}
@@ -882,6 +938,49 @@ function renderItemModal(){
   if(actionEl)actionEl.innerHTML=actionMarkup(modalItemCode,true);
 }
 
+// Cash payment: rep collected cash with the order -> server makes a draft Payment Entry
+let cashAdvanceEdited=false;
+function cashPaymentOn(){return document.getElementById('cash-payment')?.value==='Yes'}
+function cashAdvanceAmount(){
+	if(!cashPaymentOn())return 0;
+	return Math.round((Number(document.getElementById('cash-advance').value)||0)*100)/100;
+}
+function syncCashAdvanceDefault(){
+	const input=document.getElementById('cash-advance');
+	if(input&&cashPaymentOn()&&!cashAdvanceEdited)input.value=Number(currentGrandTotal||0).toFixed(2);
+}
+function setCashPayment(on,amount){
+	const select=document.getElementById('cash-payment');
+	const input=document.getElementById('cash-advance');
+	if(!select||!input)return;
+	select.value=on?'Yes':'No';
+	input.hidden=!on;
+	cashAdvanceEdited=amount!=null;
+	if(amount!=null)input.value=Number(amount).toFixed(2);
+	else syncCashAdvanceDefault();
+}
+function validateCashPayment(){
+	if(!cashPaymentOn())return true;
+	const amt=cashAdvanceAmount();
+	if(amt<=0){alert('Enter the cash amount received, or set Cash Payment to No.');return false}
+	if(amt>Number(currentGrandTotal||0)+0.005){alert(`Cash amount (${fmt(amt)}) cannot be more than the order total (${fmt(currentGrandTotal)}).`);return false}
+	return true;
+}
+function confirmCashPayment(){
+	if(!cashPaymentOn())return Promise.resolve(true);
+	return confirmAction(
+		'Confirm Cash Payment',
+		`Record a cash payment of ${fmt(cashAdvanceAmount())} from ${CUSTOMER_NAME||CUSTOMER_ID}? A draft Payment Entry will be created for accounts to approve.`,
+		'Confirm'
+	);
+}
+function cashPaymentNote(){
+	const amt=cashAdvanceAmount();
+	return amt>0?` Cash payment ${fmt(amt)} recorded, pending accounts approval.`:'';
+}
+document.getElementById('cash-payment')?.addEventListener('change',e=>setCashPayment(e.target.value==='Yes'));
+document.getElementById('cash-advance')?.addEventListener('input',()=>{cashAdvanceEdited=true});
+
 function validateOrderInputs(){
 	if(rateEditable()){
 		const low=Object.values(cart).find(l=>lineRate(l)<baseRate(l));
@@ -906,7 +1005,7 @@ function validateOrderInputs(){
 		alert(`Order total (${fmt(currentGrandTotal)}) exceeds available credit (${fmt(creditInfo.available_credit)}).`);
 		return false;
 	}
-	return true;
+	return validateCashPayment();
 }
 function buildOrderPayload(){
 	const items=Object.values(cart);
@@ -927,7 +1026,8 @@ function buildOrderPayload(){
 		shipping_address:(shippingSameAsBilling ? selectedBillingAddress : selectedShippingAddress)||'',
 		additional_discount_type:orderDiscountType,
 		additional_discount_value:orderDiscountValue,
-		existing_order:ORDER_NAME
+		existing_order:ORDER_NAME,
+		cash_advance:cashAdvanceAmount()
 	};
 }
 
@@ -947,7 +1047,8 @@ function buildQuotationOrderPayload(){
 		name:QUOTATION_NAME,
 		items_json:JSON.stringify(items),
 		customer_address:selectedBillingAddress||'',
-		shipping_address:(shippingSameAsBilling ? selectedBillingAddress : selectedShippingAddress)||''
+		shipping_address:(shippingSameAsBilling ? selectedBillingAddress : selectedShippingAddress)||'',
+		cash_advance:cashAdvanceAmount()
 	};
 }
 
@@ -967,6 +1068,7 @@ function showOrderCreated(name,submitted){
 
 async function submitOrder(){
 	if(!validateOrderInputs())return;
+	if(!await confirmCashPayment())return;
 	const ok=await confirmAction('Submit Sales Order','This will commit stock and cannot be undone. Submit this order now?','Submit');
 	if(!ok)return;
 	const btn=document.getElementById('submit-btn');
@@ -979,7 +1081,7 @@ async function submitOrder(){
 			showOrderCreated(result.name,true);
 		}else{
 			const total=result.disable_rounded_total?result.grand_total:result.rounded_total;
-			alert(`Order ${result.name} submitted! Total: ${fmt(total)}`);
+			alert(`Order ${result.name} submitted! Total: ${fmt(total)}.${cashPaymentNote()}`);
 			cart={};updateCartUI();
 			window.location.href=`/sales-customer?customer=${CUSTOMER_ID}`;
 		}
@@ -989,6 +1091,7 @@ async function submitOrder(){
 
 async function saveOrder(){
 	if(!validateOrderInputs())return;
+	if(!await confirmCashPayment())return;
 	const ok=await confirmAction('Save as Pending Order','Save this order as a draft you can submit later from Pending Orders?','Save');
 	if(!ok)return;
 	const btn=document.getElementById('save-btn');
@@ -1000,7 +1103,7 @@ async function saveOrder(){
 		if(LOCKED_ITEMS){
 			showOrderCreated(result.name,false);
 		}else{
-			alert(`Order ${result.name} saved as pending.`);
+			alert(`Order ${result.name} saved as pending.${cashPaymentNote()}`);
 			cart={};updateCartUI();
 			window.location.href='/pending-orders';
 		}
@@ -1218,6 +1321,8 @@ async function saveSubmittedOrderEdits(){
     if(ddInput)ddInput.value=reopenDetail.delivery_date;
   }
 
+  if(Number(reopenDetail?.cash_advance_amount)>0)setCashPayment(true,reopenDetail.cash_advance_amount);
+
   // Set order-level discount from reopened order
   if(reopenDetail){
     orderDiscountType=reopenDetail.additional_discount_type||'';
@@ -1383,8 +1488,9 @@ document.addEventListener('click',e=>{
     const pendingEl=e.target.closest('.pending-add');
     const descCb=pendingEl?.querySelector('.desc-cb');
     const descInput=pendingEl?.querySelector('.desc-input');
-    addToCart(code,input?input.value:1,descCb?.checked&&descInput?descInput.value:'');
+    addToCart(code,input?input.value:1,descCb?.checked&&descInput?descInput.value:'',pendingUom[code]);
     pendingAdd.delete(code);
+    delete pendingUom[code];
   }
   if(e.target.dataset.delta){
     const code=e.target.dataset.itemCode;
@@ -1393,9 +1499,9 @@ document.addEventListener('click',e=>{
     if(!cart[code]){
       const input=e.target.closest('.qty-ctrl').querySelector('.qty-num');
       if(!input)return;
-      const avail=displayedAvailable(code);
+      const avail=pendingMax(code);
       let n=Math.max(1,(parseInt(input.value,10)||1)+delta);
-      if(n>avail){stockLimitAlert(code,avail);n=avail}
+      if(n>avail){stockLimitAlert(code,avail,cardUom(code));n=avail}
       input.value=n;
       // Toggle button states; plus stays clickable so it can show the stock alert
       const minusBtn=e.target.closest('.qty-ctrl').querySelector('button[data-delta="-1"]');
@@ -1414,7 +1520,7 @@ document.addEventListener('click',e=>{
   }
   // Open item detail modal: click anywhere on item card/row except add button, qty controls, or warehouse peek
   const cardEl=e.target.closest('.item-card')||e.target.closest('.item-row-wrap');
-  if(cardEl&&!e.target.closest('.add-btn')&&!e.target.closest('.qty-ctrl')&&!e.target.closest('.wh-peek-btn')&&!e.target.closest('.desc-toggle')&&!e.target.closest('.desc-input')){
+  if(cardEl&&!e.target.closest('.add-btn')&&!e.target.closest('.qty-ctrl')&&!e.target.closest('.wh-peek-btn')&&!e.target.closest('.desc-toggle')&&!e.target.closest('.desc-input')&&!e.target.closest('.card-uom-select')){
     const code=cardEl.dataset.itemCode;
     // touch: first tap on an image card shows its details (hover substitute), second tap opens full view
     if(cardEl.classList.contains('img-card')&&!IS_DESKTOP()&&!cardEl.classList.contains('touched')){
@@ -1468,10 +1574,31 @@ document.addEventListener('change',e=>{
       else cart[code].description=(descInput?.value||'').trim();
     }
   }
-  if(e.target.classList.contains('cart-uom-select')){
+  if(e.target.classList.contains('card-uom-select')){
     const code=e.target.dataset.itemCode;
     const line=cart[code];
-    if(line){
+    if(!line){
+      // not in the cart yet: remember the pick, keep the typed qty if it still fits
+      const input=e.target.closest('.pending-add')?.querySelector('.qty-num');
+      const typed=parseInt(input?.value,10)||1;
+      pendingUom[code]=e.target.value;
+      const max=pendingMax(code);
+      if(typed>max)stockLimitAlert(code,max,e.target.value);
+      const keep=Math.max(1,Math.min(typed,max));
+      const pend=e.target.closest('.pending-add');
+      const descOn=!!pend?.querySelector('.desc-cb')?.checked;
+      const descText=pend?.querySelector('.desc-input')?.value||'';
+      refreshCard(code);
+      // redraw reset the pending inputs: put back the qty and description
+      document.querySelectorAll(`.pending-add .qty-num[data-item-code="${CSS.escape(code)}"]`).forEach(el=>{
+        el.value=keep;
+        const p=el.closest('.pending-add');
+        const minus=p.querySelector('button[data-delta="-1"]');
+        if(minus&&keep>1){minus.disabled=false;minus.style.opacity='1';minus.style.cursor=''}
+        const cb=p.querySelector('.desc-cb'),ta=p.querySelector('.desc-input');
+        if(cb&&ta&&descOn){cb.checked=true;ta.value=descText;ta.style.display=''}
+      });
+    }else{
       const u=findUom(line.item,e.target.value);
       line.uom=u.uom;line.cf=u.conversion_factor||1;
       delete line.rate; // submitted-order line: price the new UOM

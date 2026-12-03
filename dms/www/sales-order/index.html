@@ -261,10 +261,25 @@
       </div>
     </div>
 
+    {% if not editing_submitted %}
+    <div class="cash-payment-section">
+      <div class="cash-payment-controls">
+        <label for="cash-payment">Cash Payment?</label>
+        <select id="cash-payment">
+          <option value="No" selected>No</option>
+          <option value="Yes">Yes</option>
+        </select>
+        <input type="number" id="cash-advance" min="0" step="0.01" placeholder="Amount" aria-label="Cash amount received" hidden>
+      </div>
+    </div>
+    {% endif %}
+
     <div class="cart-totals">
+      <div class="total-row" id="gross-row" style="display:none"><span class="total-key">Gross total</span><span id="sum-gross">QAR 0.00</span></div>
+      <div class="total-row" id="item-discount-row" style="display:none"><span class="total-key">Item discount</span><span id="sum-item-discount">QAR 0.00</span></div>
       <div class="total-row"><span class="total-key">Subtotal</span><span id="sum-subtotal">QAR 0.00</span></div>
       <div id="cart-taxes-rows"></div>
-      <div class="total-row" id="discount-row" style="display:none"><span class="total-key">Discount</span><span id="sum-discount">QAR 0.00</span></div>
+      <div class="total-row" id="discount-row" style="display:none"><span class="total-key">Order discount</span><span id="sum-discount">QAR 0.00</span></div>
       <div class="grand-row"><span class="grand-key">Grand total</span><span class="grand-val" id="sum-grand">QAR 0.00</span></div>
     </div>
     <div class="cart-footer">

@@ -211,3 +211,6 @@ body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;backgrou
 .order-activity .oa-toggle>svg{width:16px!important;height:16px!important;flex:none}
 .order-activity.open .oc-chevron{transform:rotate(180deg)}
 .oa-section-body{padding:4px 16px 16px;max-height:420px;overflow-y:auto;overscroll-behavior:contain}
+
+/* Print Payment button (dms/public/js/payment_print.js) */
+.order-card-footer .pe-print-btn{margin-left:12px}

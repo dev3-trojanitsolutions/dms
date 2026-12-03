@@ -4,6 +4,7 @@ import frappe
 from frappe import _
 from frappe.utils import cint, flt
 
+from dms.automation.advance_payment import set_cash_advance, sync_advance_payment
 from dms.utils import apply_workflow_status, get_owner_filter, get_workflow_state_names
 
 
@@ -30,6 +31,10 @@ def _stock_validation_disabled():
     return bool(frappe.db.get_single_value("Sales Management Settings", "disable_stock_validation"))
 
 
+def _default_payment_terms_template():
+    return frappe.db.get_single_value("Sales Management Settings", "default_sales_payment_template")
+
+
 def _sales_order_submit_allowed():
     return bool(frappe.db.get_single_value("Sales Management Settings", "allow_submit_for_sales_order"))
 
@@ -50,6 +55,33 @@ def _submit_as_admin(so):
 		frappe.session.user = _user
 		frappe.local.role_permissions = {}
 		frappe.local.user_perms = None
+
+
+def _payment_entry_print_format():
+    """Sales Management Settings format, else the Payment Entry default, as Desk picks it."""
+    print_format = frappe.db.get_single_value("Sales Management Settings", "payment_entry_default_print_format")
+    if print_format and frappe.db.get_value(
+        "Print Format", {"name": print_format, "doc_type": "Payment Entry", "disabled": 0}
+    ):
+        return print_format
+    return frappe.get_meta("Payment Entry").default_print_format or "Standard"
+
+
+@frappe.whitelist(methods=["GET"])
+def get_advance_payment_print_html(sales_order: str):
+    """Print HTML of the cash advance Payment Entry recorded with a Sales Order."""
+    if frappe.session.user == "Guest":
+        frappe.throw(_("Not logged in"), frappe.AuthenticationError)
+    owner, pe_name = frappe.db.get_value("Sales Order", sales_order, ["owner", "advance_payment_entry"]) or (None, None)
+    allowed_owner = get_owner_filter()
+    if not owner or (allowed_owner and owner != allowed_owner):
+        frappe.throw(_("Not permitted"), frappe.PermissionError)
+    if not pe_name or frappe.db.get_value("Payment Entry", pe_name, "docstatus") == 2:
+        frappe.throw(_("No cash payment is recorded for {0}.").format(sales_order))
+
+    frappe.get_doc("Payment Entry", pe_name).check_permission("print")
+    html = frappe.get_print("Payment Entry", pe_name, print_format=_payment_entry_print_format(), as_pdf=False)
+    return {"payment_entry": pe_name, "html": html}
 
 
 def _bump_stale_payment_dates(so):
@@ -445,7 +477,7 @@ def get_dashboard_stats():
     recent_orders = frappe.get_all(
         "Sales Order",
         filters={"owner": user, "docstatus": ["!=", 2]},
-        fields=["name", "customer_name", "grand_total", "rounded_total", "disable_rounded_total", "status", "transaction_date", "creation"],
+        fields=["name", "customer_name", "grand_total", "rounded_total", "disable_rounded_total", "status", "transaction_date", "creation", "advance_payment_entry"],
         order_by="creation desc",
         limit=8,
     )
@@ -764,6 +796,10 @@ def _build_sales_order_doc(customer: str, warehouse: str, items: list, delivery_
 	if disable_stock_validation:
 		doc_dict["reserve_stock"] = 0
 
+	payment_terms_template = _default_payment_terms_template()
+	if payment_terms_template:
+		doc_dict["payment_terms_template"] = payment_terms_template
+
 	return frappe.get_doc(doc_dict)
 
 
@@ -810,13 +846,13 @@ def get_order_totals(customer: str, warehouse: str, items_json: str, delivery_da
 		"additional_discount_percentage": so.additional_discount_percentage or 0,
 		"discount_amount": so.discount_amount or 0,
 		"discount_error": discount_error,
-		"items": [{"item_code": d.item_code, "qty": d.qty, "rate": d.rate, "amount": d.amount, "discount_percentage": d.discount_percentage or 0, "discount_amount": d.discount_amount or 0} for d in so.items],
+		"items": [{"item_code": d.item_code, "qty": d.qty, "rate": d.rate, "price_list_rate": d.price_list_rate or 0, "amount": d.amount, "discount_percentage": d.discount_percentage or 0, "discount_amount": d.discount_amount or 0} for d in so.items],
 		"taxes": [{"description": t.description, "tax_amount": t.tax_amount, "total": t.total} for t in so.taxes],
 	}
 
 
 @frappe.whitelist(methods=["POST"])
-def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_date: str = "", customer_address: str = "", shipping_address: str = "", additional_discount_type: str = "", additional_discount_value: float = 0, submit: bool = True, existing_order: str = "", order_date: str = ""):
+def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_date: str = "", customer_address: str = "", shipping_address: str = "", additional_discount_type: str = "", additional_discount_value: float = 0, submit: bool = True, existing_order: str = "", order_date: str = "", cash_advance: float = 0):
     _require_sales_rep()
     if frappe.utils.cint(submit):
         _require_sales_order_submit_allowed()
@@ -894,6 +930,11 @@ def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_
             so.customer_address = customer_address or None
             so.shipping_address_name = shipping_address or None
             so.set("items", _build_item_rows(items, warehouse))
+            payment_terms_template = _default_payment_terms_template()
+            if payment_terms_template and so.payment_terms_template != payment_terms_template:
+                # rebuild the schedule from the settings template
+                so.payment_terms_template = payment_terms_template
+                so.set("payment_schedule", [])
             _bump_stale_payment_dates(so)
             so.disable_rounded_total = _rounding_disabled()
         else:
@@ -910,6 +951,7 @@ def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_
         _validate_item_discount_amounts(so)
         _apply_order_level_discount(so, additional_discount_type, additional_discount_value)
         _validate_max_item_discount(so)
+        set_cash_advance(so, cash_advance)
 
         credit_info = _get_credit_info(customer, company)
         if credit_info["credit_limit"] > 0:
@@ -930,6 +972,7 @@ def create_sales_order(customer: str, warehouse: str, items_json: str, delivery_
             so.save(ignore_permissions=True)
         else:
             so.insert(ignore_permissions=True)
+        sync_advance_payment(so)
 
         if submit:
             _submit_as_admin(so)
@@ -979,7 +1022,7 @@ def get_pending_orders(customer: str = ""):
     orders = frappe.get_all(
         "Sales Order",
         filters=filters,
-        fields=["name", "customer", "customer_name", "grand_total", "rounded_total", "disable_rounded_total", "status", "transaction_date", "owner"],
+        fields=["name", "customer", "customer_name", "grand_total", "rounded_total", "disable_rounded_total", "status", "transaction_date", "owner", "advance_payment_entry"],
         order_by="creation desc",
         limit=2500,  # ponytail: unsubmitted drafts never approach this
     )
@@ -1083,6 +1126,7 @@ def get_pending_order_detail(name: str):
         "shipping_address": so.shipping_address_name or "",
         "additional_discount_type": order_disc_type,
         "additional_discount_value": order_disc_value,
+        "cash_advance_amount": flt(so.get("cash_advance_amount")),
         "items": [
             {
                 "item_code": d.item_code,

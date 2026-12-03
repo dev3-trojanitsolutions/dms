@@ -18,6 +18,7 @@ from dms.api.sales import (
 	_rounding_disabled,
 	_require_sales_order_submit_allowed,
 )
+from dms.automation.advance_payment import set_cash_advance, sync_advance_payment
 from dms.utils import apply_status_filter, apply_workflow_status, workflow_state_field
 
 
@@ -738,7 +739,7 @@ def get_quotation_for_sales_order(name: str):
 
 
 @frappe.whitelist(methods=["POST"])
-def create_sales_order_from_quotation(name: str, items_json: str, customer_address: str = "", shipping_address: str = "", submit: bool = True):
+def create_sales_order_from_quotation(name: str, items_json: str, customer_address: str = "", shipping_address: str = "", submit: bool = True, cash_advance: float = 0):
 	_require_sales_rep()
 	if cint(submit):
 		_require_sales_order_submit_allowed()
@@ -825,6 +826,7 @@ def create_sales_order_from_quotation(name: str, items_json: str, customer_addre
 
 		# Calculate totals (no order-level discount from the quotation-to-SO flow; discounts are already on items)
 		so.run_method("calculate_taxes_and_totals")
+		set_cash_advance(so, cash_advance)
 
 		# Credit check
 		credit_info = _get_credit_info(so.customer, company)
@@ -843,6 +845,7 @@ def create_sales_order_from_quotation(name: str, items_json: str, customer_addre
 				)
 
 		so.insert(ignore_permissions=True)
+		sync_advance_payment(so)
 		if submit:
 			_submit_as_admin(so)
 

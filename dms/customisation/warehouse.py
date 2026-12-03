@@ -23,8 +23,37 @@ def create_custom_fields():
                 "insert_after": "amended_from",
                 "options": "Quotation",
                 "read_only": 1,
+            },
+            {
+                "fieldname": "cash_advance_amount",
+                "fieldtype": "Currency",
+                "label": "Cash Advance Received",
+                "insert_after": "quotation_name",
+                "options": "currency",
+                "read_only": 1,
+                "no_copy": 1,
+            },
+            {
+                "fieldname": "advance_payment_entry",
+                "fieldtype": "Link",
+                "label": "Cash Advance Payment Entry",
+                "insert_after": "cash_advance_amount",
+                "options": "Payment Entry",
+                "read_only": 1,
+                "no_copy": 1,
+            },
+        ],
+        "Payment Entry": [
+            {
+                "fieldname": "dms_sales_order",
+                "fieldtype": "Link",
+                "label": "Advance For Sales Order",
+                "insert_after": "party_name",
+                "options": "Sales Order",
+                "read_only": 1,
+                "no_copy": 1,
             }
-        ]
+        ],
     }
 
     for doctype, fields in custom_fields.items():
@@ -37,7 +66,8 @@ def create_custom_fields():
 def delete_custom_fields():
     custom_fields_to_delete = {
         "Warehouse": ["branch"],
-        "Sales Order": ["quotation_name"]
+        "Sales Order": ["quotation_name", "cash_advance_amount", "advance_payment_entry"],
+        "Payment Entry": ["dms_sales_order"],
     }
 
     for doctype, fields in custom_fields_to_delete.items():
