@@ -1,0 +1,27 @@
+/* Filters button next to the catalog search (New Order / New Quotation).
+ * The filter checkboxes sit in a dropdown under the button. */
+.catalog-top{position:relative;z-index:6}
+.filter-wrap{position:relative;flex-shrink:0}
+.filter-btn{position:relative}
+.filter-btn svg{width:16px;height:16px}
+.filter-btn[aria-expanded="true"],.filter-btn.has-active{color:var(--color-primary,#0071e3);border-color:var(--color-primary,#0071e3)}
+/* Dot on the button when a filter is on. */
+.filter-btn.has-active::after{content:"";position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;
+  background:var(--color-primary,#0071e3);border:2px solid var(--color-bg-surface,#fff)}
+
+.filter-menu{position:absolute;top:calc(100% + 6px);right:0;min-width:190px;padding:6px;z-index:50;
+  background:var(--color-bg-surface,#fff);border:1px solid var(--color-card-border,rgba(0,0,0,.1));border-radius:10px;
+  box-shadow:0 12px 28px rgba(0,0,0,.16)}
+.filter-menu[hidden]{display:none}
+.filter-menu .instock-row{width:auto;padding:8px 10px;border-radius:7px;white-space:nowrap;color:var(--color-text-primary,#1d1d1f)}
+.filter-menu .instock-row:hover{background:rgba(0,0,0,.05)}
+
+/* Clear (x) button inside the search box. Hidden while the box is empty:
+ * :placeholder-shown also reacts when a script clears the value. */
+.search-wrap input{padding-right:36px}
+.search-wrap .search-clear{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:24px;height:24px;padding:0;
+  border:0;border-radius:50%;background:transparent;color:var(--color-text-secondary,#6b7280);cursor:pointer;
+  display:flex;align-items:center;justify-content:center;-webkit-tap-highlight-color:transparent}
+.search-wrap .search-clear:hover{background:rgba(0,0,0,.07);color:var(--color-text-primary,#1d1d1f)}
+.search-wrap .search-clear svg{position:static;transform:none;width:14px;height:14px;pointer-events:none}
+.search-wrap input:placeholder-shown + .search-clear{display:none}

@@ -1,0 +1,20 @@
+/* Collapsible sales sidebar on desktop (≥1200px).
+ * The hamburger toggles html.sidebar-collapsed, which gives the 60px icon rail.
+ * Tablet keeps its own rail + body.sidebar-expanded behaviour. */
+@media(min-width:1200px){
+  html .sidebar-toggle{display:flex}
+
+  html.sidebar-collapsed .sidebar{width:60px}
+  html.sidebar-collapsed .brand-text,
+  html.sidebar-collapsed .nav-link span,
+  html.sidebar-collapsed .user-info,
+  html.sidebar-collapsed .logout-btn,
+  html.sidebar-collapsed .system-btn{opacity:0}
+  html.sidebar-collapsed .nav-section{display:none}
+  html.sidebar-collapsed .sidebar-brand{padding:12px 8px}
+  html.sidebar-collapsed .sidebar-footer{padding:12px 8px}
+  html.sidebar-collapsed .nav-link,
+  html.sidebar-collapsed .nav-link.active{margin:2px 8px;padding:8px 9px}
+  html.sidebar-collapsed .user-row{background:transparent;padding:8px 0}
+  html.sidebar-collapsed .brand-logo-container{padding:4px;background:transparent;box-shadow:none}
+}

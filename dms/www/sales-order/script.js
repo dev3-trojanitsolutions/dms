@@ -428,6 +428,7 @@ function applyFilters(){
   });
   renderedCount=0;
   renderItems(filteredItems);
+  syncSearchScroll(q);
 }
 
 function filterGroup(group){
@@ -442,7 +443,35 @@ function filterGroup(group){
 function filterChip(el,group){filterGroup(group)}
 
 let searchTimer;
-function onSearchInput(){clearTimeout(searchTimer);searchTimer=setTimeout(applyFilters,250)}
+/* Catalog position before a search, restored when the search is cleared
+   (by hand, or by addToCart). Desktop scrolls #items-grid; phone scrolls the window. */
+let preSearchScroll=null;
+function filterKey(){
+  return [activeGroup,document.getElementById('instock-filter').checked,
+    document.getElementById('attach-filter').checked,currentView].join('|');
+}
+function rememberScroll(){
+  if(preSearchScroll)return;
+  const grid=document.getElementById('items-grid');
+  preSearchScroll={win:window.scrollY,grid:grid?grid.scrollTop:0,rendered:renderedCount,key:filterKey()};
+}
+function syncSearchScroll(q){
+  const grid=document.getElementById('items-grid');
+  if(q){if(grid)grid.scrollTop=0;return;}
+  const saved=preSearchScroll;
+  preSearchScroll=null;
+  if(!saved||saved.key!==filterKey())return;
+  // Draw as many batches as before, so the old position exists again.
+  while(renderedCount<saved.rendered&&renderedCount<filteredItems.length)renderItems(filteredItems);
+  requestAnimationFrame(()=>{
+    if(grid)grid.scrollTop=saved.grid;
+    window.scrollTo(0,saved.win);
+  });
+}
+function onSearchInput(){
+  if(document.getElementById('item-search').value.trim())rememberScroll();
+  clearTimeout(searchTimer);searchTimer=setTimeout(applyFilters,250);
+}
 function clearItemSearch(){
   const el=document.getElementById('item-search');
   if(!el||!el.value)return;

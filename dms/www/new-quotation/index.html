@@ -8,7 +8,11 @@
 <link rel="stylesheet" href="/sales-ui.css">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.css">
 <link rel="stylesheet" href="/sales-glass.css?v=g6">
-<link rel="stylesheet" href="/sales-mobile.css?v=1">
+<link rel="stylesheet" href="/sales-mobile.css?v=2">
+<link rel="stylesheet" href="/sales-sidebar-collapse.css?v=1">
+<script src="/sales-sidebar-collapse.js?v=1"></script>
+<link rel="stylesheet" href="/sales-cart-collapse.css?v=11">
+<link rel="stylesheet" href="/sales-catalog-filter.css?v=2">
 </head>
 <body>
 
@@ -180,10 +184,21 @@
           <svg viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd"/></svg>
         </button>
       </div>
-      <label class="instock-row" id="instock-filter-row">
-        <input type="checkbox" id="instock-filter">
-        <span>In stock only</span>
-      </label>
+      <div class="filter-wrap">
+        <button type="button" class="vt-btn filter-btn" id="filter-btn" title="Filters" aria-label="Filters" aria-haspopup="true" aria-expanded="false" aria-controls="filter-menu">
+          <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M3 3a1 1 0 011-1h12a1 1 0 011 1v3a1 1 0 01-.293.707L12 11.414V15a1 1 0 01-.293.707l-2 2A1 1 0 018 17v-5.586L3.293 6.707A1 1 0 013 6V3z" clip-rule="evenodd"/></svg>
+        </button>
+        <div class="filter-menu" id="filter-menu" hidden>
+          <label class="instock-row" id="instock-filter-row">
+            <input type="checkbox" id="instock-filter">
+            <span>In stock only</span>
+          </label>
+          <label class="instock-row" id="attach-filter-row">
+            <input type="checkbox" id="attach-filter">
+            <span>With image only</span>
+          </label>
+        </div>
+      </div>
     </div>
     <div class="items-grid" id="items-grid">
       <div style="grid-column:1/-1;text-align:center;padding:60px;color:var(--color-text-secondary)">Loading items…</div>
@@ -359,7 +374,9 @@ window.pageData = {
 </script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/flatpickr/4.6.13/flatpickr.min.js"></script>
 <script src="/assets/dms/js/glass_datepicker.js?v=d4"></script>
-<script src="/new-quotation/script.js"></script>
+<script src="/new-quotation/script.js?v=3"></script>
+<script src="/sales-cart-collapse.js?v=10"></script>
+<script src="/sales-catalog-filter.js?v=2"></script>
 <script src="/assets/dms/js/quotation_party_modal.js?v=glass2"></script>
 <script src="/assets/dms/js/order_notifications.js?v=n3"></script>
 </body>

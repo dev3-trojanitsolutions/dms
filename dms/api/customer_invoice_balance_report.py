@@ -5,6 +5,7 @@ from frappe import _
 from frappe.utils import flt, formatdate, today
 
 from dms.api.reports import _parse_filters, _require_report_role
+from dms.dms.report.customer_invoice_balance.customer_invoice_balance import set_cumulative_balance
 
 ALLOWED_FILTERS = ("company", "customer", "customer_address", "customer_group", "from_date", "to_date", "show_paid_invoices")
 TITLE = "Customer Invoice Balance"
@@ -46,6 +47,7 @@ def export_customer_invoice_balance(filters=None, file_format="xlsx"):
 	columns, data, _summary = _run(clean)
 	if selected:
 		data = [row for row in data if row.get("invoice") in selected]
+		set_cumulative_balance(data)
 		# Renumber so the exported Sl No runs 1..n.
 		for sl_no, row in enumerate(data, start=1):
 			row["sl_no"] = sl_no
@@ -87,6 +89,7 @@ def get_print_data(filters=None):
 	_columns, data, _summary = _run(clean)
 	if selected:
 		data = [row for row in data if row.get("invoice") in selected]
+		set_cumulative_balance(data)
 	details = get_statement_details(clean.get("company"), clean.get("customer"))
 	company = details.get("company") or {}
 	if company.get("logo"):

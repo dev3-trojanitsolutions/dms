@@ -133,6 +133,8 @@ function renderKPICards() {
 }
 
 const isMoney = col => col.fieldtype === 'Currency';
+// Shown in red when above zero.
+const OWED = ['outstanding_amount', 'cumulative_balance'];
 const isNumber = col => isMoney(col) || col.fieldtype === 'Int';
 
 function cellHtml(row, col) {
@@ -141,7 +143,7 @@ function cellHtml(row, col) {
     return `<td class="sticky font-medium"><a class="inv-link" href="/sales-invoice?invoice=${encodeURIComponent(value)}" title="Open invoice">${esc(value)}</a></td>`;
   }
   if (isMoney(col)) {
-    const cls = col.fieldname === 'outstanding_amount' && Number(value) > 0 ? ' font-medium text-error' : '';
+    const cls = OWED.includes(col.fieldname) && Number(value) > 0 ? ' font-medium text-error' : '';
     return `<td class="num${cls}">${fmt(value, row.currency || currency)}</td>`;
   }
   if (col.fieldname === 'overdue_days') {
@@ -210,6 +212,8 @@ function renderTable() {
 // Totals cover every listed row (all pages), like the exported file.
 function renderTotalRow() {
   const cells = columns.map(c => {
+    // A running total has no meaningful sum.
+    if (c.fieldname === 'cumulative_balance') return '<td></td>';
     if (isMoney(c)) {
       const t = sum(filteredRows, c.fieldname);
       const cls = c.fieldname === 'outstanding_amount' && t > 0 ? ' text-error' : '';

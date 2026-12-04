@@ -132,7 +132,10 @@ const formatCurrency = (value: unknown, currency?: unknown) => {
 
 // Red for money still owed, amber for days past due.
 function cellClass(col: Column, row: Row) {
-  if (col.fieldname === 'outstanding_amount' && Number(row.outstanding_amount) > 0) {
+  if (
+    ['outstanding_amount', 'cumulative_balance'].includes(col.fieldname) &&
+    Number(row[col.fieldname]) > 0
+  ) {
     return 'text-right text-ink-red-4'
   }
   if (col.fieldname === 'overdue_days' && Number(row.overdue_days) > 0) {

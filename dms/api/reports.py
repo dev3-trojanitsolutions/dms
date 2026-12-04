@@ -207,7 +207,10 @@ def export_customer_invoice_balance(filters=None):
 	from frappe.desk.utils import provide_binary_file
 	from frappe.utils.xlsxutils import make_xlsx
 
-	from dms.dms.report.customer_invoice_balance.customer_invoice_balance import execute
+	from dms.dms.report.customer_invoice_balance.customer_invoice_balance import (
+		execute,
+		set_cumulative_balance,
+	)
 
 	columns, data, _msg, _chart, _summary = execute(filters)
 	# Keep the customer columns in the file even when the screen hides them for one customer.
@@ -216,6 +219,7 @@ def export_customer_invoice_balance(filters=None):
 	]
 	if selected:
 		data = [row for row in data if row.get("invoice") in selected]
+		set_cumulative_balance(data)
 
 	header = [col["label"] for col in columns]
 	rows = [[row.get(col["fieldname"], "") for col in columns] for row in data]
@@ -253,6 +257,7 @@ def get_customer_invoice_balance_print(filters=None):
 	from dms.dms.report.customer_invoice_balance.customer_invoice_balance import (
 		execute,
 		get_statement_details,
+		set_cumulative_balance,
 	)
 
 	print_format = _get_report_print_format("Customer Invoice Balance")
@@ -263,6 +268,7 @@ def get_customer_invoice_balance_print(filters=None):
 	_columns, data, _msg, _chart, _summary = execute(filters)
 	if selected:
 		data = [row for row in data if row.get("invoice") in selected]
+		set_cumulative_balance(data)
 
 	return {
 		"print_format": print_format,

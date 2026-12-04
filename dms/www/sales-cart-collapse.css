@@ -1,0 +1,48 @@
+/* Collapsible side panels on desktop (New Order / New Quotation):
+ * the category sidebar (left) and the cart (right). Each toggle sits on the
+ * divider line between the panel and the catalog. Desktop only: phone and
+ * tablet keep the Catalog/Cart tabs and the category strip. */
+.cart-divider,.cat-divider{display:none}
+
+/* Collapsible totals (all sizes): a chevron button on top toggles every total,
+ * Grand total included. */
+.totals-head{display:flex;margin:0 0 6px auto;padding:0;border:0;background:transparent;
+  color:var(--color-text-secondary,#6b7280);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.totals-toggle{width:24px;height:24px;border:1px solid var(--color-card-border,rgba(0,0,0,.1));border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;transition:background .15s,color .15s}
+.totals-head:hover .totals-toggle{background:var(--color-primary,#0071e3);border-color:var(--color-primary,#0071e3);color:#fff}
+.totals-toggle svg{width:14px;height:14px;display:block}
+.cart-totals.totals-collapsed > :not(.totals-head){display:none !important}
+.cart-totals.totals-collapsed .totals-head{margin-bottom:0}
+
+@media (min-width:1200px) and (pointer:fine),(min-width:1367px){
+  .cart-panel{transition:width .2s ease}
+  .desk-cat-sidebar{transition:width .2s ease,padding .2s ease}
+
+  /* Fluid grid: at least 4 columns, and more when collapsed panels free up width. */
+  .items-grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,calc((100% - 42px)/4)),1fr))}
+  .items-image-grid{grid-template-columns:repeat(auto-fill,minmax(min(170px,calc((100% - 30px)/4)),1fr))}
+
+  .cart-divider,.cat-divider{display:block;position:relative;width:0;flex:0 0 0;z-index:5}
+  .cart-toggle,.cat-toggle{position:absolute;top:50%;left:-14px;transform:translateY(-50%);
+    width:28px;height:28px;padding:0;border-radius:50%;display:flex;align-items:center;justify-content:center;
+    border:1px solid var(--color-card-border,rgba(0,0,0,.1));background:var(--color-bg-surface,#fff);
+    color:var(--color-text-secondary,#6b7280);box-shadow:0 2px 6px rgba(0,0,0,.12);cursor:pointer;
+    transition:background .15s,color .15s,left .2s ease}
+  .cart-toggle:hover,.cat-toggle:hover{background:var(--color-primary,#0071e3);border-color:var(--color-primary,#0071e3);color:#fff}
+  .cart-toggle svg,.cat-toggle svg{width:16px;height:16px;display:block}
+
+  /* Collapsed cart: hidden, and the button tucks in against the right edge. */
+  .cart-panel.cart-collapsed{width:0 !important;border-left:0 !important;overflow:hidden !important}
+  .cart-divider.cart-collapsed .cart-toggle{left:-34px}
+
+  /* Collapsed categories: hidden, and the button tucks in against the left edge. */
+  .desk-cat-sidebar.cat-collapsed{width:0 !important;padding-left:0 !important;padding-right:0 !important;
+    border-right:0 !important;overflow:hidden !important}
+  .desk-cat-sidebar.cat-collapsed > *{visibility:hidden}
+  .cat-divider.cat-collapsed .cat-toggle{left:6px}
+
+  /* Quotation-locked orders hide the catalog, so the cart stays open there. */
+  .locked-items .cart-divider,.locked-items .cat-divider{display:none}
+  .locked-items .cart-panel.cart-collapsed{width:100% !important}
+}

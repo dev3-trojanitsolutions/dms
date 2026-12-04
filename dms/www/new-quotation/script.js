@@ -280,10 +280,13 @@ function makeListRow(item){
 function applyFilters(){
   const instockOnly=document.getElementById('instock-filter').checked;
   sessionStorage.setItem('instockFilter',instockOnly?'1':'0');
+  const attachOnly=!!document.getElementById('attach-filter')?.checked;
+  sessionStorage.setItem('attachFilter',attachOnly?'1':'0');
   const q=document.getElementById('item-search').value.toLowerCase().trim();
   const wh=getWarehouse();
   filteredItems=allItems.filter(i=>{
     if(activeGroup!=='All'&&i.item_group!==activeGroup)return false;
+    if(attachOnly&&!i.image)return false;
     if(instockOnly){
       if(wh){if(((i.warehouse_available||{})[wh]||0)<=0)return false;}
       else{if(!i.any_stock)return false;}
@@ -296,6 +299,7 @@ function applyFilters(){
   });
   renderedCount=0;
   renderItems(filteredItems);
+  syncSearchScroll(q);
 }
 
 function filterGroup(group){
@@ -310,7 +314,35 @@ function filterGroup(group){
 function filterChip(el,group){filterGroup(group)}
 
 let searchTimer;
-function onSearchInput(){clearTimeout(searchTimer);searchTimer=setTimeout(applyFilters,250)}
+/* Catalog position before a search, restored when the search is cleared
+   (by hand, or by addToCart). Desktop scrolls #items-grid; phone scrolls the window. */
+let preSearchScroll=null;
+function filterKey(){
+  return [activeGroup,document.getElementById('instock-filter').checked,
+    !!document.getElementById('attach-filter')?.checked,currentView].join('|');
+}
+function rememberScroll(){
+  if(preSearchScroll)return;
+  const grid=document.getElementById('items-grid');
+  preSearchScroll={win:window.scrollY,grid:grid?grid.scrollTop:0,rendered:renderedCount,key:filterKey()};
+}
+function syncSearchScroll(q){
+  const grid=document.getElementById('items-grid');
+  if(q){if(grid)grid.scrollTop=0;return;}
+  const saved=preSearchScroll;
+  preSearchScroll=null;
+  if(!saved||saved.key!==filterKey())return;
+  // Draw as many batches as before, so the old position exists again.
+  while(renderedCount<saved.rendered&&renderedCount<filteredItems.length)renderItems(filteredItems);
+  requestAnimationFrame(()=>{
+    if(grid)grid.scrollTop=saved.grid;
+    window.scrollTo(0,saved.win);
+  });
+}
+function onSearchInput(){
+  if(document.getElementById('item-search').value.trim())rememberScroll();
+  clearTimeout(searchTimer);searchTimer=setTimeout(applyFilters,250);
+}
 function clearItemSearch(){
   const el=document.getElementById('item-search');
   if(!el||!el.value)return;
@@ -893,6 +925,11 @@ async function createQuotation(){
 	document.getElementById('mob-warehouse-select-2')?.addEventListener('change',onMobWarehouseChange2);
 	document.getElementById('item-search')?.addEventListener('input',onSearchInput);
 	document.getElementById('instock-filter')?.addEventListener('change',applyFilters);
+	const attachEl=document.getElementById('attach-filter');
+	if(attachEl){
+		attachEl.checked=sessionStorage.getItem('attachFilter')==='1';
+		attachEl.addEventListener('change',applyFilters);
+	}
 	document.getElementById('vt-grid')?.addEventListener('click',()=>setView('grid'));
 	document.getElementById('vt-list')?.addEventListener('click',()=>setView('list'));
 	document.querySelectorAll('.mob-tab').forEach(el=>el.addEventListener('click',e=>setMobTab(e.currentTarget.dataset.tab)));

@@ -72,6 +72,15 @@ def get_columns(filters: dict) -> list[dict]:
 			"options": "currency",
 			"width": 160,
 		},
+		{
+			# Running total of Outstanding Balance. It starts again at each customer.
+			"label": _("Cumulative Balance"),
+			"fieldname": "cumulative_balance",
+			"fieldtype": "Currency",
+			"options": "currency",
+			"width": 160,
+			"disable_total": 1,
+		},
 		{"label": _("Overdue Days"), "fieldname": "overdue_days", "fieldtype": "Int", "width": 110},
 		{"label": _("Status"), "fieldname": "status", "fieldtype": "Data", "width": 110},
 		{"label": _("Currency"), "fieldname": "currency", "fieldtype": "Link", "options": "Currency", "hidden": 1},
@@ -107,6 +116,8 @@ def get_data(filters: dict) -> list[dict]:
 		)
 		.where(si.docstatus == 1)
 		.orderby(si.customer_name)
+		# Keeps each customer's rows together when two customers share a name (cumulative balance).
+		.orderby(si.customer)
 		.orderby(si.posting_date)
 		.orderby(si.name)
 	)
@@ -142,7 +153,23 @@ def get_data(filters: dict) -> list[dict]:
 			max(date_diff(current_date, row.due_date), 0) if row.due_date and row.outstanding_amount > 0 else 0
 		)
 
+	set_cumulative_balance(data)
 	return data
+
+
+def set_cumulative_balance(rows: list[dict]) -> None:
+	"""Set a running total of the outstanding amount on each row. It starts again at each customer.
+
+	The rows must be sorted by customer. Call it again after filtering the rows to a subset.
+	"""
+	balance = 0.0
+	previous_customer = None
+	for row in rows:
+		if row.get("customer") != previous_customer:
+			balance = 0.0
+			previous_customer = row.get("customer")
+		balance += flt(row.get("outstanding_amount"))
+		row["cumulative_balance"] = balance
 
 
 def get_report_summary(data: list[dict], filters: dict) -> list[dict]:

@@ -83,7 +83,11 @@ frappe.query_reports["Customer Invoice Balance"] = {
 
 	formatter(value, row, column, data, default_formatter) {
 		value = default_formatter(value, row, column, data);
-		if (column.fieldname === "outstanding_amount" && data && data.outstanding_amount > 0) {
+		if (
+			["outstanding_amount", "cumulative_balance"].includes(column.fieldname) &&
+			data &&
+			data[column.fieldname] > 0
+		) {
 			value = `<span class="text-danger">${value}</span>`;
 		}
 		if (column.fieldname === "overdue_days" && data && data.overdue_days > 0) {

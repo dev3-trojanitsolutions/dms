@@ -205,3 +205,69 @@ span.flatpickr-weekday{font-size:11px}
   .modal-box,.confirm-modal,.logout-confirm-modal,.modal,.item-modal,.wh-popup{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
   .flatpickr-calendar{background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
 }
+
+/* ── Sales dashboard (/sales-home): dark glass ───────────
+ * Dark page with deep, near-opaque glass so the background does not show
+ * through the cards. Scoped with body.sales-dashboard (beats /sales-mobile.css). */
+html:has(body.sales-dashboard){background:#0b0f1a}
+body.sales-dashboard::before{
+  background:
+    radial-gradient(42% 48% at 12% 8%, rgba(70,100,220,.22), transparent 70%),
+    radial-gradient(40% 45% at 92% 6%, rgba(140,80,200,.16), transparent 70%),
+    radial-gradient(48% 52% at 28% 92%, rgba(60,140,180,.14), transparent 70%),
+    linear-gradient(180deg,#0d1220,#0a0d17)}
+
+/* Cards */
+body.sales-dashboard .stat-card,body.sales-dashboard .section-card{
+  background:rgba(20,26,42,.92);
+  -webkit-backdrop-filter:saturate(140%) blur(40px);backdrop-filter:saturate(140%) blur(40px);
+  border:1px solid rgba(255,255,255,.08);
+  box-shadow:0 12px 40px rgba(0,0,0,.45),inset 0 1px 0 rgba(255,255,255,.06)}
+body.sales-dashboard .stat-card:hover{
+  background:rgba(26,33,52,.96);border-color:rgba(255,255,255,.14);
+  box-shadow:0 16px 48px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.08)}
+body.sales-dashboard .section-header{border-bottom-color:rgba(255,255,255,.08)}
+body.sales-dashboard .activity-item{border-bottom-color:rgba(255,255,255,.06)}
+
+/* Text */
+body.sales-dashboard .page-greeting,body.sales-dashboard .stat-value,
+body.sales-dashboard .section-title{color:#f5f6fa}
+body.sales-dashboard .stat-value.loading{color:rgba(245,246,250,.3)}
+body.sales-dashboard .page-date,body.sales-dashboard .stat-label{color:#a3a9b8}
+body.sales-dashboard .activity-text{color:#d6d9e2}
+body.sales-dashboard .activity-time,body.sales-dashboard .empty-activity{color:#8f95a5}
+body.sales-dashboard .section-link{color:#5aa9ff}
+
+/* Quick actions */
+body.sales-dashboard .quick-item{background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+body.sales-dashboard .quick-item:hover,body.sales-dashboard .quick-item:active{
+  background:rgba(255,255,255,.09);border-color:rgba(90,169,255,.5);box-shadow:0 6px 20px rgba(0,0,0,.35)}
+body.sales-dashboard .quick-icon{background:rgba(90,169,255,.14);box-shadow:none}
+body.sales-dashboard .quick-icon svg{color:#5aa9ff}
+body.sales-dashboard .quick-label{color:#e4e7ee}
+
+/* Top button */
+body.sales-dashboard .topbar .btn-primary{color:#e4e7ee;border-color:rgba(255,255,255,.2);background:rgba(255,255,255,.04);box-shadow:none}
+body.sales-dashboard .topbar .btn-primary:hover{color:#fff;border-color:#5aa9ff;background:rgba(90,169,255,.12)}
+
+/* Sidebar (desktop) */
+@media(min-width:768px){
+  body.sales-dashboard .sidebar{background:rgba(14,19,32,.94);border-color:rgba(255,255,255,.06);
+    -webkit-backdrop-filter:saturate(140%) blur(40px);backdrop-filter:saturate(140%) blur(40px)}
+  body.sales-dashboard .sidebar-brand,body.sales-dashboard .sidebar-footer{border-color:rgba(255,255,255,.08)}
+  body.sales-dashboard .sidebar-toggle{color:#e4e7ee;border-color:rgba(255,255,255,.14)}
+  body.sales-dashboard .sidebar-toggle:hover{background:rgba(255,255,255,.08)}
+  body.sales-dashboard .brand-text .name,body.sales-dashboard .user-info .uname{color:#f5f6fa}
+  body.sales-dashboard .brand-text .role,body.sales-dashboard .nav-section{color:#8f95a5}
+  body.sales-dashboard .nav-link,body.sales-dashboard .nav-link svg,body.sales-dashboard .nav-link img{color:#a3a9b8}
+  body.sales-dashboard .nav-link:hover{background:rgba(255,255,255,.06);color:#f5f6fa}
+  body.sales-dashboard .nav-link.active{background:rgba(90,169,255,.12);color:#f5f6fa}
+  body.sales-dashboard .nav-link.active svg,body.sales-dashboard .nav-link.active img{color:#5aa9ff}
+  body.sales-dashboard .logout-btn,body.sales-dashboard .system-btn{color:#a3a9b8}
+  body.sales-dashboard .logout-btn:hover,body.sales-dashboard .system-btn:hover{background:rgba(255,255,255,.08);color:#fff}
+}
+
+/* Bottom nav (mobile) */
+body.sales-dashboard .bottom-nav{background:rgba(14,19,32,.96);border-top-color:rgba(255,255,255,.08)}
+body.sales-dashboard .bnav-item{color:#8f95a5}
+body.sales-dashboard .bnav-item.active{color:#5aa9ff}

@@ -144,3 +144,17 @@
 }
 @keyframes qpm-sheet-up{from{transform:translateY(24px);opacity:.6}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.qpm-overlay .qpm-modal{animation:none}}
+
+/* ── Order / quotation builder: solid panels on phone + tablet ──
+ * Cart and catalog are opaque here (no glass), so nothing shows through. */
+@media (max-width:1199px),(max-width:1366px) and (pointer:coarse){
+  .mob-header,.mob-tabs,.mob-cat-strip,.addr-section,.catalog-sticky,.catalog-top,.mob-cat-filter,
+  .cart-panel,.cart-header,.cart-footer,.items-list{
+    background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none}
+  .catalog-panel{background:#f5f5f7}
+  .mob-header,.mob-tabs,.mob-cat-strip,.addr-section,.catalog-top{border-bottom:1px solid rgba(0,0,0,.08)}
+  .catalog-panel .item-card,.catalog-panel .img-card,.cart-panel .addr-card{
+    background:#fff;-webkit-backdrop-filter:none;backdrop-filter:none;border:1px solid rgba(0,0,0,.08);box-shadow:0 2px 8px rgba(0,0,0,.06)}
+  .catalog-panel .item-card:not(.oos):hover{background:#fff}
+  .catalog-panel .item-img{background:#f5f5f7}
+}
